@@ -1478,7 +1478,7 @@ function weekDocFor(wid){ if(wid==='w'+ws) return weekDoc; const d=weeksAll[wid]
 function cloneWeek(d){ return {added:[...(d.added||[])], plan:{...(d.plan||{})}, sessions:JSON.parse(JSON.stringify(d.sessions||{})), order:JSON.parse(JSON.stringify(d.order||{}))}; }
 /* everything that lands on a date between a and b (inclusive), keyed by date */
 function occurrences(a,b){
-  const out={}, un={}, today=todayISO();
+  const out={}, un={}, today=todayISO(), pastDone=[];
   const push=(d,o)=>{ if(d>=a&&d<=b) (out[d]=out[d]||[]).push(o); };
   const later=(wk,o)=>{ if(addDays(wk,6)>=a && wk<=b) (un[wk]=un[wk]||[]).push(o); };
   if(ws<=b && we>=a){
@@ -1492,7 +1492,7 @@ function occurrences(a,b){
     const k=kind(it);
     if(k==='routine') continue;
     if(k==='event'){ eventDates(it,a,b).forEach(d=>{ if(d<ws||d>we) push(d,{id,it,src:'event',done:(it.doneDates||[]).includes(d)}); }); continue; }
-    if(it.lastDone && it.lastDone<ws && (k!=='dated' || it.date===it.lastDone)) push(it.lastDone,{id,it,done:true,src:'past'});
+    if(it.lastDone && it.lastDone<ws && (k!=='dated' || it.date===it.lastDone)) pastDone.push([it.lastDone,{id,it,done:true,src:'past'}]);
     if(k==='dated'){
       if((it.date<ws || it.date>we) && !(it.lastDone && it.lastDone<ws)) push(it.date,{id,it,done:!!it.archived,late:!it.archived&&it.date<today,src:'dated'});
     } else if(k==='recurring' && !it.archived && it.due){
@@ -1516,6 +1516,10 @@ function occurrences(a,b){
       const o={id,it,src:'plan',wk,done:!!it.lastDone && it.lastDone>=wk && it.lastDone<=addDays(wk,6)};
       plan[id] ? push(plan[id],o) : later(wk,o); });
   }
+  // a finished task shows once: skip its "last done" copy when that week's plan already shows it
+  pastDone.forEach(([d,o])=>{ const wk=mondayOf(d);
+    const shown=[0,1,2,3,4,5,6].some(i=>(out[addDays(wk,i)]||[]).some(x=>x.id===o.id));
+    if(!shown) push(d,o); });
   Object.values(out).forEach(l=>l.sort((x,y)=>((x.src==='event')?0:1)-((y.src==='event')?0:1)||String(x.it.time||'99').localeCompare(String(y.it.time||'99'))||(x.done-y.done)||x.it.name.localeCompare(y.it.name)));
   return {byDay:out, unplanned:un};
 }
