@@ -614,6 +614,13 @@
     .day-col.today .day-head .day-wx .wx-i { font-size:17px; }
   }
 </style>
+<style>
+  /* Tasks tab: add to this week / next week */
+  .wk-btn { background:var(--paper); border:1px solid var(--line-strong); border-radius:14px; padding:4px 10px; font:inherit; font-size:12px; color:var(--ink-soft); cursor:pointer; white-space:nowrap; flex-shrink:0; }
+  .wk-btn:hover { border-color:var(--accent); color:var(--accent-dark); }
+  .wk-btn.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent-dark); }
+  @media (max-width:520px){ #t-list .t-row { flex-wrap:wrap; } #t-list .t-main { flex-basis:100%; } #t-list .wk-btn { margin-left:0; } #t-list .t-row .icon-btn { margin-left:auto; } }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -979,6 +986,22 @@ function renderFree(){
     + (cal.state!=='ok'?'':'');
 
 }
+/* Tasks tab: put a task into this week or next week, in "Not on a day yet" */
+function inWeek(id, wk){
+  const it=items[id]; if(!it) return false; const k=kind(it), end=addDays(wk,6), d=weekDocFor('w'+wk);
+  if(isRepeatable(it)) return Object.values(d.sessions||{}).some(x=>x.id===id && !x.done);
+  if(k==='adhoc') return d.added.includes(id);
+  if(k==='recurring') return !!it.due && it.due<=end && (wk===ws ? true : it.due>=wk);
+  return false;
+}
+function putInWeek(id, wk){
+  const it=items[id]; if(!it) return; const k=kind(it), label=wk===ws?'this week':'next week';
+  if(!isRepeatable(it) && inWeek(id,wk)){ toast(it.name+' is already in '+label); return; }
+  const moved=k==='recurring' && wk!==ws && inWeek(id,ws);
+  if(k==='recurring'){ const c={...it, due:wk}; if(weekDoc.plan[id]&&wk!==ws){ delete weekDoc.plan[id]; saveWeek(); } saveItem(id,c); }
+  else setPlanIn(wk, id, null);
+  toast(`${it.name} ${moved?'moved':'added'} to ${label} · it’s in “Not on a day yet”`);
+}
 function renderTasks(){
   const q=document.getElementById('t-search').value.trim().toLowerCase();
   const list=Object.entries(items).filter(([id,it])=>!it.archived && (!q||it.name.toLowerCase().includes(q)||it.cat.toLowerCase().includes(q)));
@@ -992,6 +1015,8 @@ function renderTasks(){
     if(it.archived) info+=' · finished';
     { const st=timeStats(it); if(st) info+=` · really ${minLabel(Math.round(st.avg))} on average`; }
     return `<div class="t-row"><div class="t-main"><div class="t-name">${esc(it.name)}</div><div class="t-meta">${info}</div></div>
+      ${(k==='recurring'||k==='adhoc')?['this','next'].map(w=>{ const wk=w==='this'?ws:addDays(ws,7), on=inWeek(id,wk)&&!isRepeatable(it);
+        return `<button class="wk-btn ${on?'on':''}" data-putwk="${w}" data-id="${esc(id)}" aria-label="Add ${esc(it.name)} to ${w} week">${on?'✓ ':'+ '}${w==='this'?'This week':'Next week'}</button>`; }).join(''):''}
       <button class="icon-btn" data-edit="${esc(id)}" aria-label="Edit ${esc(it.name)}">✎</button></div>`;
   };
   document.getElementById('t-list').innerHTML=['recurring','adhoc','dated'].filter(k=>groups[k]).map(k=>{
@@ -2265,6 +2290,7 @@ document.addEventListener('click',e=>{
   if(suppressClick){ e.preventDefault(); e.stopPropagation(); return; }
   const tk=e.target.closest('[data-task]'); if(tk){ taskModal(tk.dataset.task); return; }
   const ad=e.target.closest('[data-addday]'); if(ad){ addEventModal(ad.dataset.addday); return; }
+  const pw=e.target.closest('[data-putwk]'); if(pw){ putInWeek(pw.dataset.id, pw.dataset.putwk==='this'?ws:addDays(ws,7)); return; }
   if(isPhone()){
     const dt=e.target.closest('[data-daytoggle]'); if(dt){ const d=dt.dataset.daytoggle; if(d===todayISO()) return; openDays.has(d)?openDays.delete(d):openDays.add(d); renderCalView(); return; }
     const rtg=e.target.closest('[data-rttoggle]'); if(rtg){ const d=rtg.dataset.rttoggle; rtOpen.has(d)?rtOpen.delete(d):rtOpen.add(d); renderCalView(); return; }
