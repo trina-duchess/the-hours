@@ -621,6 +621,18 @@
   .wk-btn.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent-dark); }
   @media (max-width:520px){ #t-list .t-row { flex-wrap:wrap; } #t-list .t-main { flex-basis:100%; } #t-list .wk-btn { margin-left:0; } #t-list .t-row .icon-btn { margin-left:auto; } }
 </style>
+<style>
+  /* Tasks tab: sections fold open and closed */
+  .fold-h { display:flex; align-items:baseline; gap:8px; width:100%; background:none; border:none; padding:0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
+  .t-group-h.fold-h { font-family:var(--f-display); font-size:17px; font-weight:500; padding:4px 0; }
+  .group-label.fold-h { font-family:var(--f-mono); font-size:10px; text-transform:uppercase; letter-spacing:0.14em; color:var(--ink-soft); padding:13px 0 9px; border-bottom:1px solid var(--line); font-size:11px; }
+  .group-label.fold-h:hover, .t-group-h.fold-h:hover { color:var(--accent-dark); }
+  .fold-chev { margin-left:auto; color:var(--ink-faded); font-size:14px; transition:transform .15s; transform:rotate(-90deg); }
+  .fold-h[aria-expanded="true"] .fold-chev { transform:none; }
+  .fold-all { display:flex; justify-content:flex-end; gap:6px; font-size:12.5px; color:var(--ink-faded); margin:4px 0 -4px; }
+  .link-btn { background:none; border:none; padding:2px 0; font:inherit; color:var(--accent-dark); cursor:pointer; }
+  .link-btn:hover { text-decoration:underline; }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -1019,13 +1031,29 @@ function renderTasks(){
         return `<button class="wk-btn ${on?'on':''}" data-putwk="${w}" data-id="${esc(id)}" aria-label="Add ${esc(it.name)} to ${w} week">${on?'✓ ':'+ '}${w==='this'?'This week':'Next week'}</button>`; }).join(''):''}
       <button class="icon-btn" data-edit="${esc(id)}" aria-label="Edit ${esc(it.name)}">✎</button></div>`;
   };
-  document.getElementById('t-list').innerHTML=['recurring','adhoc','dated'].filter(k=>groups[k]).map(k=>{
+  const searching=!!q, gOpen=k=>searching||!tFold.closedGroups.includes(k), cOpen=key=>searching||tFold.openCats.includes(key);
+  const html=['recurring','adhoc','dated'].filter(k=>groups[k]).map(k=>{
     const cats={}; groups[k].forEach(x=>(cats[x[1].cat]=cats[x[1].cat]||[]).push(x));
-    return `<div class="t-group"><div class="t-group-h">${label[k]} <span class="eyebrow">${groups[k].length}</span></div>`+
-      Object.keys(cats).sort().map(c=>`<div class="group-label t-cat"><span class="dot" style="background:${catColor(c)}"></span>${esc(c)} · ${cats[c].length}</div>`+
-        cats[c].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(x=>row(k,x)).join('')).join('')+'</div>';
-  }).join('') || '<div class="empty">No tasks match.</div>';
+    const go=gOpen(k);
+    return `<div class="t-group ${go?'':'folded'}"><button type="button" class="t-group-h fold-h" data-tgroup="${k}" aria-expanded="${go}">${label[k]} <span class="eyebrow">${groups[k].length}</span><span class="fold-chev">▾</span></button>`+
+      (go?Object.keys(cats).sort().map(c=>{ const key=k+'|'+c, co=cOpen(key);
+        return `<button type="button" class="group-label t-cat fold-h" data-tcat="${esc(key)}" aria-expanded="${co}"><span class="dot" style="background:${catColor(c)}"></span>${esc(c)} · ${cats[c].length}<span class="fold-chev">▾</span></button>`+
+        (co?cats[c].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(x=>row(k,x)).join(''):''); }).join(''):'')+'</div>';
+  }).join('');
+  document.getElementById('t-list').innerHTML = html ? `<div class="fold-all">${searching?'<span class="muted">Showing every match</span>':'<button type="button" class="link-btn" data-tfold="open">Open all</button> · <button type="button" class="link-btn" data-tfold="close">Close all</button>'}</div>`+html : '<div class="empty">No tasks match.</div>';
 }
+/* which Tasks-tab sections are open; remembered on this device */
+const T_FOLD_KEY='the-hours:task-folds';
+let tFold=(()=>{ try{ const v=JSON.parse(localStorage.getItem(T_FOLD_KEY)||'null'); if(v&&Array.isArray(v.openCats)&&Array.isArray(v.closedGroups)) return v; }catch(e){} return {openCats:[],closedGroups:[]}; })();
+function saveFold(){ try{ localStorage.setItem(T_FOLD_KEY,JSON.stringify(tFold)); }catch(e){} renderTasks(); }
+document.getElementById('t-list').addEventListener('click',e=>{
+  const g=e.target.closest('[data-tgroup]'); if(g){ const k=g.dataset.tgroup, i=tFold.closedGroups.indexOf(k); i<0?tFold.closedGroups.push(k):tFold.closedGroups.splice(i,1); saveFold(); return; }
+  const c=e.target.closest('[data-tcat]'); if(c){ const k=c.dataset.tcat, i=tFold.openCats.indexOf(k); i<0?tFold.openCats.push(k):tFold.openCats.splice(i,1); saveFold(); return; }
+  const a=e.target.closest('[data-tfold]'); if(a){
+    if(a.dataset.tfold==='close') tFold={openCats:[],closedGroups:[]};
+    else { const all=[]; Object.values(items).forEach(it=>{ if(!it.archived) all.push(kind(it)+'|'+it.cat); }); tFold={openCats:[...new Set(all)],closedGroups:[]}; }
+    saveFold(); }
+});
 
 /* ---------- actions ---------- */
 const chains={};
