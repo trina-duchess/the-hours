@@ -11,6 +11,7 @@
 /* GitHub build: your data lives in one file, data.json, in the private repo trina-duchess/the-hours-data. */
 (function(){
   const OWNER='trina-duchess', REPO='the-hours-data', FILE='data.json', BRANCH='main';
+  const ON_SITE=/\.github\.io$/i.test(location.hostname);
   const API=`https://api.github.com/repos/${OWNER}/${REPO}`;
   const TK='the-hours:gh-token';
   const getTok=()=>{ try{ return localStorage.getItem(TK)||''; }catch(e){ return ''; } };
@@ -63,7 +64,7 @@
     finally{ saving=false; if(again||pending.size){ again=false; schedule(400); } }
   }
   function schedule(ms){ clearTimeout(timer); timer=setTimeout(pushNow, ms==null?700:ms); }
-  function write(p,v){ if(v==null) delete store[p]; else store[p]=clone(v); pending.set(p,v==null?null:clone(v)); notify(); status('Saving…'); schedule(); }
+  function write(p,v){ if(v==null) delete store[p]; else store[p]=clone(v); if(!ON_SITE){ notify(); return; } pending.set(p,v==null?null:clone(v)); notify(); status('Saving…'); schedule(); }
 
   async function refresh(){
     if(!getTok()||saving||pending.size) return;
@@ -127,7 +128,12 @@
   window.theHoursChangeKey=()=>askKey('Paste a new GitHub key.');
 
   document.addEventListener('DOMContentLoaded',()=>{
-    if(getTok()) start(); else askKey();
+    if(!ON_SITE){   // opened as a file (for example inside Claude): no key, no GitHub, nothing saved
+      readyResolve(); notify();
+      const b=document.createElement('div'); b.style.cssText='background:#2a2520;color:#f6efe2;font:13px system-ui,sans-serif;text-align:center;padding:8px 12px;';
+      b.innerHTML='This is the app file, not your live app, so it shows no data and saves nothing. Your data opens at <b>trina-duchess.github.io/the-hours</b>.';
+      document.body.prepend(b);
+    } else if(getTok()) start(); else askKey();
     const row=document.querySelector('#panel-year .data-row');
     if(row){ const b=document.createElement('button'); b.className='btn ghost btn-sm'; b.textContent='Change GitHub key'; b.onclick=()=>window.theHoursChangeKey(); row.appendChild(b); }
   });
@@ -465,7 +471,15 @@
     font-family:var(--f-mono); font-size:11px; cursor:pointer; padding:0; }
   .r-day.on { background:var(--accent); border-color:var(--accent); color:var(--paper); }
   .r-day:hover { border-color:var(--accent); }
-  .r-actions { display:flex; align-items:center; gap:6px; }
+  .r-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .r-pillar { width:auto; min-height:30px; padding:2px 6px; font-size:12px; }
+  .r-wk-on { color:var(--accent-dark); font-weight:500; } .r-wk-note { font-weight:500; color:var(--accent-dark); }
+  button.day-fixed { cursor:pointer; } button.day-fixed:hover { color:var(--accent-dark); }
+  .r-dm small { font-size:10px; }
+  .r-varies { font-family:var(--f-mono); font-size:12px; color:var(--ink-faded); }
+  .r-daymins { display:flex; flex-wrap:wrap; gap:8px; }
+  .r-dm { display:flex; align-items:center; gap:4px; font-family:var(--f-mono); font-size:11px; color:var(--ink-faded); }
+  .r-dm input { width:64px; min-height:32px; padding:4px 6px; text-align:right; }
 
   .overlay { position:fixed; inset:0; background:var(--scrim); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
   .modal { background:var(--paper); color:var(--ink); border-radius:10px; box-shadow:var(--shadow-lift); width:100%; max-width:460px; padding:22px; max-height:90vh; overflow-y:auto; }
@@ -678,6 +692,58 @@
     .dv-wx-i { font-size:32px; } .dv-wx b, .dv-free b { font-size:24px; }
   }
 </style>
+<style>
+  /* Quarters: plan my week */
+  .qp-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .qp-rows { display:flex; flex-direction:column; gap:10px; }
+  .qp-row { display:grid; grid-template-columns:150px minmax(80px,1fr) 92px minmax(120px,210px); align-items:center; gap:12px; }
+  .qp-name { display:flex; align-items:center; gap:10px; min-width:0; }
+  .qp-name b { font-weight:600; display:block; } .qp-name small { display:block; font-size:11px; color:var(--ink-faded); }
+  .qp-icon { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-size:18px; background:color-mix(in srgb, var(--qc) 18%, var(--paper)); flex-shrink:0; font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif; }
+  .qp-bar { position:relative; height:14px; border-radius:7px; background:var(--bg-warm); border:1px solid var(--line); overflow:visible; }
+  .qp-bar span { position:absolute; top:0; bottom:0; left:0; border-radius:7px; }
+  .qp-plan { background:color-mix(in srgb, var(--qc) 38%, var(--paper)); }
+  .qp-done { background:var(--qc); }
+  .qp-goal { width:2px; left:0; top:-4px !important; bottom:-4px !important; background:var(--ink); border-radius:1px !important; opacity:.6; }
+  .qp-num { font-family:var(--f-mono); font-size:13px; text-align:right; font-variant-numeric:tabular-nums; } .qp-num small { color:var(--ink-faded); }
+  .qp-num.low { color:var(--over); }
+  .qp-anchor { background:none; border:1px dashed var(--line-strong); border-radius:14px; padding:5px 10px; font:inherit; font-size:12.5px; color:var(--ink-faded); cursor:pointer; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .qp-anchor:hover { border-color:var(--qc); color:var(--ink); }
+  .qp-anchor.set { border-style:solid; border-color:var(--qc); background:color-mix(in srgb, var(--qc) 14%, var(--paper)); color:var(--ink); font-weight:500; }
+  .qp-foot { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; padding-top:10px; border-top:1px solid var(--line); font-size:13px; }
+  .qp-warn { color:var(--over); } .qp-ok { color:var(--good); }
+  .q-pick { margin:0 0 14px; } .q-guess { text-transform:none; letter-spacing:0; color:var(--accent-dark); }
+  .q-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .q-chip { border:1px solid var(--line-strong); background:var(--paper); border-radius:14px; padding:5px 10px; font:inherit; font-size:12.5px; color:var(--ink-soft); cursor:pointer; }
+  .q-chip:hover { border-color:var(--qc); }
+  .q-chip.on { background:color-mix(in srgb, var(--qc) 22%, var(--paper)); border-color:var(--qc); color:var(--ink); font-weight:500; }
+  .q-chip.on.guess { opacity:.55; border-style:dashed; font-weight:400; }
+  .qa-row { display:flex; justify-content:space-between; gap:10px; width:100%; background:none; border:none; border-bottom:1px solid var(--line); padding:9px 4px; font:inherit; color:var(--ink); text-align:left; cursor:pointer; }
+  .qa-row:hover { background:var(--bg); } .qa-row.on { background:var(--accent-soft); } .qa-row small { color:var(--ink-faded); white-space:nowrap; }
+  .qs-row { padding:8px 0; border-bottom:1px solid var(--line); } .qs-row .q-pick { margin:0; } .qs-name { font-weight:500; } .qs-name small { margin-left:8px; color:var(--ink-faded); font-weight:400; font-size:12px; }
+  @media (max-width:900px){
+    #cv-plan-card { order:1; margin-top:16px; } #cv-grid { order:0; } #panel-calendar > .m-head { order:-1; }
+    .qp-row { grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+    .qp-row:last-child { border-bottom:none; }
+    .qp-name small { display:none; } .qp-icon { width:30px; height:30px; font-size:16px; }
+    .qp-bar { order:3; align-self:center; }
+    .qp-anchor { order:4; max-width:150px; padding:4px 9px; font-size:12px; }
+  }
+</style>
+<style>
+  /* Pillars tab */
+  .pc-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--line); }
+  .pc-name { font-weight:500; min-width:180px; } .pc-name small { display:block; font-weight:400; font-size:12px; color:var(--ink-faded); }
+  .pc-row .q-chips { margin-top:0; }
+  .pl-card { padding:14px 18px; margin-bottom:10px; border-left:4px solid var(--qc); }
+  .pl-head { display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; padding:0; font:inherit; color:var(--ink); text-align:left; cursor:pointer; }
+  .pl-title { min-width:110px; } .pl-title b { font-family:var(--f-display); font-size:19px; font-weight:500; display:block; } .pl-title small { color:var(--ink-faded); font-size:12px; }
+  .pl-stats { display:flex; gap:16px; flex-wrap:wrap; margin-left:auto; font-size:12.5px; color:var(--ink-faded); }
+  .pl-stats b { font-family:var(--f-mono); font-weight:500; color:var(--ink); }
+  .pl-tasks { margin-top:12px; border-top:1px solid var(--line); max-height:60vh; overflow-y:auto; }
+  .t-picon { font-size:14px; font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif; letter-spacing:0; }
+  @media (max-width:640px){ .pl-head { flex-wrap:wrap; } .pl-stats { margin-left:0; width:100%; gap:10px; order:3; } .pl-head .fold-chev { margin-left:auto; } }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -692,7 +758,7 @@
       <button class="tab" id="tab-events">Events</button>
       <button class="tab" id="tab-routines">Routines</button>
       <button class="tab" id="tab-tasks">Tasks</button>
-      <button class="tab" id="tab-goals">Goals</button>
+      <button class="tab" id="tab-goals">Pillars</button>
     </div>
   </div>
 
@@ -740,6 +806,7 @@
       </div>
       <h2 class="m-title" id="w-title">—</h2>
     </div>
+    <div class="card qp-card" id="cv-plan-card"></div>
     <div class="card" id="cv-free-card">
       <div class="free">
         <div>
@@ -780,7 +847,7 @@
 
     <div class="card">
       <div class="card-h">Where the year goes</div>
-      <div class="muted" style="margin:2px 0 14px;">Committed hours per year by life goal: routines, repeating tasks and dated items, out of your waking time.</div>
+      <div class="muted" style="margin:2px 0 14px;">Committed hours per year by Life Pillar: routines, repeating tasks, events and dated items, out of your waking time.</div>
       <div id="year-bars"></div>
     </div>
 
@@ -850,6 +917,12 @@
 
   <section id="panel-goals" hidden>
     <div class="card">
+      <div class="card-h">Life Pillars</div>
+      <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Tap a pillar to see its tasks and move any of them. Weekly hours are set on the Week tab’s Plan my week card.</div>
+    </div>
+    <div class="card" id="p-convert" hidden></div>
+    <div id="p-list"></div>
+    <div class="card" hidden>
       <div class="card-h">Life goals</div>
       <div class="muted" style="margin:2px 0 12px;">What the work is for. Give each task a goal and see how much of your week goes toward each one.</div>
       <form class="tools" id="g-form">
@@ -857,8 +930,8 @@
         <button class="btn" type="submit">Add goal</button>
       </form>
     </div>
-    <div id="g-list"></div>
-    <div class="card" id="g-unassigned"></div>
+    <div id="g-list" hidden></div>
+    <div class="card" id="g-unassigned" hidden></div>
   </section>
 
   <section id="panel-tasks" hidden>
@@ -1002,13 +1075,21 @@ function weekList(){
   rows.sort((a,b)=>(a.done-b.done)||(b.late-a.late)||((a.it.due||a.it.date||'')<(b.it.due||b.it.date||'')?-1:1)||a.it.name.localeCompare(b.it.name));
   return rows;
 }
+function rMin(it, i, wk, id){
+  if(wk && id){ const o=((plansAll['w'+wk]||{}).rmins||{})[id]; if(o && o[i]!=null) return o[i]; }
+  return Array.isArray(it.dayMin) && it.dayMin[i]!=null ? it.dayMin[i] : (it.min||0); }
+function rDayVal(it, i, wk, id){ const o=((plansAll['w'+wk]||{}).rmins||{})[id]||{}; if(o[i]!=null) return o[i]; const p=parseDays(it.days); return (!p.wd.length||p.wd.includes(i)) ? rMin(it,i) : 0; }
+function rWeekChanged(wk, id){ const o=((plansAll['w'+wk]||{}).rmins||{})[id]; return !!o && Object.keys(o).length>0; }
+function rHasMin(it){ return !!it.min || (Array.isArray(it.dayMin) && it.dayMin.some(x=>x)); }
 function routinesByDay(start){
   const work=[0,0,0,0,0,0,0], rt=[0,0,0,0,0,0,0];
   const dates=[0,1,2,3,4,5,6].map(i=>addDays(start||ws,i));
-  for(const it of Object.values(items)){
-    if(kind(it)!=='routine' || !it.min || it.paused) continue;
-    const p=parseDays(it.days);
-    dates.forEach((d,i)=>{ if((!p.wd.length||p.wd.includes(i)) && (!p.months.length||p.months.includes(fromISO(d).getMonth()))) (it.cat==='Work'?work:rt)[i]+=it.min; });
+  const wk=mondayOf(dates[0]);
+  for(const [id,it] of Object.entries(items)){
+    if(kind(it)!=='routine' || it.paused) continue;
+    const p=parseDays(it.days), o=((plansAll['w'+wk]||{}).rmins||{})[id]||{};
+    dates.forEach((d,i)=>{ const on=(!p.wd.length||p.wd.includes(i)) && (!p.months.length||p.months.includes(fromISO(d).getMonth()));
+      if(on || o[i]!=null) (it.cat==='Work'?work:rt)[i]+=rMin(it,i,wk,id); });
   }
   return {work, rt};
 }
@@ -1034,7 +1115,7 @@ function render(){
   renderTimerBar();
   document.getElementById('week-label').textContent = fmt(viewWs)+' – '+fmt(viewWe());
   if(tab==='year') renderGuessCard();
-  if(tab==='day') renderDay(); else if(tab==='month') renderMonth(); else if(tab==='calendar') { renderFree(); renderCalView(); } else if(tab==='routines') renderRoutines(); else if(tab==='goals') renderGoals(); else if(tab==='year') renderYear(); else if(tab==='events') renderEvents(); else renderTasks();
+  if(tab==='day') renderDay(); else if(tab==='month') renderMonth(); else if(tab==='calendar') { renderPlanCard(); renderFree(); renderCalView(); } else if(tab==='routines') renderRoutines(); else if(tab==='goals') renderPillars(); else if(tab==='year') renderYear(); else if(tab==='events') renderEvents(); else renderTasks();
 }
 /* rows for whichever week the Week tab is showing */
 function viewRows(){
@@ -1080,7 +1161,8 @@ function putInWeek(id, wk){
 }
 function renderTasks(){
   const q=document.getElementById('t-search').value.trim().toLowerCase();
-  const list=Object.entries(items).filter(([id,it])=>!it.archived && (!q||it.name.toLowerCase().includes(q)||it.cat.toLowerCase().includes(q)));
+  const pName=it=>{ const p=qOf(it); return p?QK[p].name:(it.cat==='Work'?'Work':'Other'); };
+  const list=Object.entries(items).filter(([id,it])=>!it.archived && (!q||it.name.toLowerCase().includes(q)||pName(it).toLowerCase().includes(q)));
   const label={event:'Events (fixed dates)', dated:'Dated', routine:'Daily routines (fixed hours)', recurring:'Repeating', adhoc:'Whenever / one-time'};
   const groups={}; list.forEach(x=>{ const k=kind(x[1]); (groups[k]=groups[k]||[]).push(x); });
   const row=(k,[id,it])=>{
@@ -1097,11 +1179,12 @@ function renderTasks(){
   };
   const searching=!!q, gOpen=k=>searching||!tFold.closedGroups.includes(k), cOpen=key=>searching||tFold.openCats.includes(key);
   const html=['recurring','adhoc','dated'].filter(k=>groups[k]).map(k=>{
-    const cats={}; groups[k].forEach(x=>(cats[x[1].cat]=cats[x[1].cat]||[]).push(x));
+    const cats={}; groups[k].forEach(x=>{ const p=pName(x[1]); (cats[p]=cats[p]||[]).push(x); });
+    const order=[...QUARTERS.map(q=>q.name),'Work','Other'];
     const go=gOpen(k);
     return `<div class="t-group ${go?'':'folded'}"><button type="button" class="t-group-h fold-h" data-tgroup="${k}" aria-expanded="${go}">${label[k]} <span class="eyebrow">${groups[k].length}</span><span class="fold-chev">▾</span></button>`+
-      (go?Object.keys(cats).sort().map(c=>{ const key=k+'|'+c, co=cOpen(key);
-        return `<button type="button" class="group-label t-cat fold-h" data-tcat="${esc(key)}" aria-expanded="${co}"><span class="dot" style="background:${catColor(c)}"></span>${esc(c)} · ${cats[c].length}<span class="fold-chev">▾</span></button>`+
+      (go?Object.keys(cats).sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(c=>{ const key=k+'|'+c, co=cOpen(key), Q=QUARTERS.find(q=>q.name===c);
+        return `<button type="button" class="group-label t-cat fold-h" data-tcat="${esc(key)}" aria-expanded="${co}">${Q?`<span class="t-picon">${Q.icon}</span>`:'<span class="dot" style="background:var(--c-Work)"></span>'}${esc(c)} · ${cats[c].length}<span class="fold-chev">▾</span></button>`+
         (co?cats[c].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(x=>row(k,x)).join(''):''); }).join(''):'')+'</div>';
   }).join('');
   document.getElementById('t-list').innerHTML = html ? `<div class="fold-all">${searching?'<span class="muted">Showing every match</span>':'<button type="button" class="link-btn" data-tfold="open">Open all</button> · <button type="button" class="link-btn" data-tfold="close">Close all</button>'}</div>`+html : '<div class="empty">No tasks match.</div>';
@@ -1115,7 +1198,7 @@ document.getElementById('t-list').addEventListener('click',e=>{
   const c=e.target.closest('[data-tcat]'); if(c){ const k=c.dataset.tcat, i=tFold.openCats.indexOf(k); i<0?tFold.openCats.push(k):tFold.openCats.splice(i,1); saveFold(); return; }
   const a=e.target.closest('[data-tfold]'); if(a){
     if(a.dataset.tfold==='close') tFold={openCats:[],closedGroups:[]};
-    else { const all=[]; Object.values(items).forEach(it=>{ if(!it.archived) all.push(kind(it)+'|'+it.cat); }); tFold={openCats:[...new Set(all)],closedGroups:[]}; }
+    else { const all=[]; Object.values(items).forEach(it=>{ if(!it.archived){ const p=qOf(it); all.push(kind(it)+'|'+(p?QK[p].name:(it.cat==='Work'?'Work':'Other'))); } }); tFold={openCats:[...new Set(all)],closedGroups:[]}; }
     saveFold(); }
 });
 
@@ -1169,17 +1252,17 @@ const STARTER={"aerorate-yard":{"name":"Aerorate Yard","cat":"Yard","type":"Recu
 const DAYS_IN_YEAR=365;
 function yearHoursFor(it, year){
   const k=kind(it), y0=year+'-01-01', y1=(year+1)+'-01-01';
-  if(!it.min) return 0;
+  if(k==='routine' ? !rHasMin(it) : !it.min) return 0;
   if(k==='event') return eventDates(it,y0,(year)+'-12-31').length*it.min/60;
   if(k==='dated') return (it.date>=y0 && it.date<y1) ? it.min/60 : 0;
   if(k==='routine'){
     if(it.paused) return 0;
-    const p=parseDays(it.days); let n=0;
+    const p=parseDays(it.days); let m=0;
     for(let d=fromISO(y0); toISO(d)<y1; d.setDate(d.getDate()+1)){
       const i=(d.getDay()+6)%7;
-      if((!p.wd.length||p.wd.includes(i)) && (!p.months.length||p.months.includes(d.getMonth()))) n++;
+      if((!p.wd.length||p.wd.includes(i)) && (!p.months.length||p.months.includes(d.getMonth()))) m+=rMin(it,i);
     }
-    return n*it.min/60;
+    return m/60;
   }
   if(k==='recurring'){
     if(it.type==='One-Time') return (it.archived||!it.due||it.due<y0||it.due>=y1)?0:it.min/60;
@@ -1197,26 +1280,26 @@ function yearHoursFor(it, year){
 function renderYear(){
   const year=new Date().getFullYear();
   const dayH=Number(settings.dayHours)||16, avail=dayH*DAYS_IN_YEAR;
-  const gl=goalList(), by={}; let total=0, none=0;
+  const by={}; let total=0, none=0;
   for(const it of Object.values(items)){
     const h=yearHoursFor(it,year); if(!h) continue;
-    total+=h;
-    if(it.goal && goals[it.goal]) by[it.goal]=(by[it.goal]||0)+h; else none+=h;
+    total+=h; const p=qOf(it);
+    if(p) by[p]=(by[p]||0)+h; else none+=h;
   }
   const disc=avail-total, pct=avail?total/avail:0;
   document.getElementById('year-metrics').innerHTML=`
     <div class="metric"><div class="metric-label">Waking hours / year</div><div class="metric-value">${Math.round(avail).toLocaleString()}</div><div class="metric-sub">${dayH} hrs × 365 days</div></div>
     <div class="metric"><div class="metric-label">Committed</div><div class="metric-value">${Math.round(total).toLocaleString()}<span class="unit">hrs</span></div><div class="metric-sub">${(pct*100).toFixed(0)}% of waking time</div></div>
     <div class="metric ${disc<0?'over':'good'}"><div class="metric-label">Discretionary</div><div class="metric-value">${Math.round(disc).toLocaleString()}<span class="unit">hrs</span></div><div class="metric-sub">${((1-pct)*100).toFixed(0)}% open</div></div>`;
-  const rows=gl.map(([gid,g],i)=>({name:g.name,h:by[gid]||0,color:`var(--g${(i%7)+1})`}));
-  if(none) rows.push({name:'No goal yet',h:none,color:'var(--g-none)'});
+  const rows=QUARTERS.map(q=>({name:q.icon+' '+q.name,h:by[q.k]||0,color:q.c}));
+  if(none) rows.push({name:'Work',h:none,color:'var(--c-Work)'});
   rows.sort((a,b)=>(b.h-a.h)||a.name.localeCompare(b.name));
   const max=Math.max(1,...rows.map(r=>r.h));
   document.getElementById('year-bars').innerHTML = !loaded ? '<div class="empty">Loading…</div>' :
     rows.length ? rows.map(r=>`<div class="bar-line"><div class="bl-name">${esc(r.name)}</div>
       <div class="bl-track"><div class="bl-fill" style="width:${r.h/max*100}%;background:${r.color}"></div></div>
       <div class="bl-val">${Math.round(r.h).toLocaleString()} h · ${(r.h/avail*100).toFixed(1)}%</div></div>`).join('')
-    : '<div class="empty">Add goals to see your year.</div>';
+    : '<div class="empty">Add tasks to see your year.</div>';
   const fill=(id,v)=>{ const el=document.getElementById(id); if(el && document.activeElement!==el) el.value=v; };
   fill('s-week',settings.hours); fill('s-day',dayH); fill('s-wake',settings.wakeTime||'05:30');
   renderYearProgress(); renderQuoteList();
@@ -1453,7 +1536,7 @@ function goalOptions(sel){ return '<option value="">Choose a goal…</option>'+g
 const openGoals=new Set(); let editingGoal=null, armedGoal=null;
 function weekMinFor(gid){ return weekList().filter(r=>(r.it.goal||null)===gid).reduce((s,r)=>s+(r.it.min||0),0); }
 function goalTaskRow(id,it){
-  return `<div class="t-row"><span class="dot" style="background:${catColor(it.cat)}"></span>
+  return `<div class="t-row"><span class="dot" style="background:${itemColor(it)}"></span>
     <div class="t-main"><div class="t-name">${esc(it.name)}</div><div class="t-meta">${esc(it.cat)} · ${esc(it.freq)}${it.min?' · '+minLabel(it.min):''}</div></div>
     <select class="g-sel" data-goalsel="${esc(id)}" aria-label="Goal for ${esc(it.name)}">${goalOptions(it.goal)}</select></div>`;
 }
@@ -1573,7 +1656,7 @@ function renderEvents(){
     const gname=it.goal&&goals[it.goal]?goals[it.goal].name:'';
     return `<button class="ev-row" data-event="${esc(e.id)}" data-eday="${e.d}">
       <span class="ev-date"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{weekday:'short'})}</span></span>
-      <span class="ev-main"><span class="ev-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</span>
+      <span class="ev-main"><span class="ev-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
         <span class="ev-meta">${[it.time?timeLabel(it.time):'', it.min?minLabel(it.min):'', rep?repeatText(it):'', gname].filter(Boolean).map(esc).join(' · ')}</span></span>
       ${(e.it.doneDates||[]).includes(e.d)?'<span class="ev-done">✓ Done</span>':(e.d===t?'<span class="ev-today">Today</span>':'')}
     </button>`; };
@@ -1658,7 +1741,7 @@ function renderMonth(){
     html+=`<div class="m-cell ${out?'out':''} ${d===today?'today':''} ${d<today?'past':''}" data-mday="${d}">
       <div class="m-date"><span>${fromISO(d).getDate()}</span>${toPlace?`<button class="m-week" data-mweek="${d}" title="Open this week to place them">${toPlace} task${toPlace>1?'s':''}</button>`:''}</div>
       <div class="m-items">${show.map(o=>monthChip(o,d)).join('')}${more>0?`<button class="m-more" data-mmore="${d}">+${more} more</button>`:''}</div>
-      <div class="m-dots">${list.slice(0,6).map(o=>`<i style="background:${catColor(o.it.cat)}"></i>`).join('')}</div>
+      <div class="m-dots">${list.slice(0,6).map(o=>`<i style="background:${itemColor(o.it)}"></i>`).join('')}</div>
     </div>`;
   }
   document.getElementById('m-grid').innerHTML=html;
@@ -1666,7 +1749,7 @@ function renderMonth(){
 let monthReg=[];
 function monthChip(o,d){
   const i=monthReg.push({...o,day:d})-1, ev=o.src==='event';
-  return `<button class="m-chip ${ev?'ev':''} ${o.done?'done':''} ${o.late?'late':''}" data-mocc="${i}" title="${esc(o.it.name)}${o.it.min?' · '+minLabel(o.it.min):''}"><i style="background:${catColor(o.it.cat)}"></i><span>${ev&&o.it.time?`<b>${esc(timeLabel(o.it.time))}</b> `:''}${esc(o.it.name)}</span></button>`;
+  return `<button class="m-chip ${ev?'ev':''} ${o.done?'done':''} ${o.late?'late':''}" data-mocc="${i}" title="${esc(o.it.name)}${o.it.min?' · '+minLabel(o.it.min):''}"><i style="background:${itemColor(o.it)}"></i><span>${ev&&o.it.time?`<b>${esc(timeLabel(o.it.time))}</b> `:''}${esc(o.it.name)}</span></button>`;
 }
 function freqText(it){ const k=kind(it); return k==='dated'?'One date':it.freq==='Ad Hoc'?'Whenever':it.freq==='Once'?'One-time':it.freq; }
 function monthItemModal(o){
@@ -1683,6 +1766,7 @@ function monthItemModal(o){
     <div class="muted" style="margin-bottom:14px;">${fromISO(o.day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} · ${esc(it.cat)} · ${esc(freqText(it))} · ${esc(gname)}</div>
     ${note?`<div class="muted" style="margin-bottom:12px;">${note}</div>`:''}
     ${canDone?timerBlock(id,null,o.done):''}
+    ${qChips(id)}
     ${editable?`<div class="form-grid">
       <div class="field"><label class="field-label" for="mo-date">${isNext?'Due on':'Date'}</label><input id="mo-date" type="date" value="${o.day}"></div>
       <div class="field"><label class="field-label" for="mo-min">Minutes</label><input id="mo-min" type="number" min="0" step="5" value="${it.min??''}"></div>
@@ -1728,8 +1812,7 @@ function eventModal(id, day){
       <div class="field"><label class="field-label" for="ev-time-h">Time</label>${timePicker('ev-time',it.time)}</div>
       <div class="field"><label class="field-label" for="ev-min">How long</label><select id="ev-min">${lengthOptions(it.min)}</select></div>
       <div class="field"><label class="field-label" for="ev-rep">Repeats</label><select id="ev-rep">${Object.entries(REPEAT_LABEL).map(([k,v])=>`<option value="${k}" ${k===rep?'selected':''}>${v}</option>`).join('')}</select></div>
-      <div class="field"><label class="field-label" for="ev-cat">Category</label><select id="ev-cat">${cats.map(c=>`<option ${c===it.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-      <div class="field"><label class="field-label" for="ev-goal">Life goal</label><select id="ev-goal">${goalOptions(it.goal)}</select></div>
+      ${pillarField('ev-pillar', it, false)}
     </div>
     ${day && day<=todayISO() ? `<div class="m-divider"></div><div class="done-row"><span class="muted" style="flex:1;">${(it.doneDates||[]).includes(day)?'Done on '+fmt(day)+'.':'Did it happen?'}</span><button class="btn ${(it.doneDates||[]).includes(day)?'ghost':'good'} btn-sm" data-evdone>${(it.doneDates||[]).includes(day)?'Undo done':'Mark done'}</button></div>` : ''}
     ${rep!=='none' && (it.skipDates||[]).some(d=>d>=ws) ? `<div class="m-divider"></div><div class="muted" style="margin-bottom:6px;">Cancelled dates</div><div class="day-pick">${(it.skipDates||[]).filter(d=>d>=ws).map(d=>`<button class="dp" data-unskip="${d}" title="Put this one back">${fmt(d)} · restore</button>`).join('')}</div>` : ''}
@@ -1751,7 +1834,7 @@ function eventModal(id, day){
       const name=v('#ev-name').trim(); if(!name){ m.querySelector('#ev-name').focus(); return; }
       const r=v('#ev-rep'), mv=v('#ev-min');
       const data={...it, name, date:v('#ev-date')||it.date, time:readTime(m,'ev-time'), min:mv===''?null:Number(mv), repeat:r,
-        freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r], cat:v('#ev-cat'), goal:v('#ev-goal')||null, event:true, due:null};
+        freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r], cat:it.cat||QK[v('#ev-pillar')||'play'].name, quarter:v('#ev-pillar')||it.quarter||null, event:true, due:null};
       closeModal(); saveItem(id,data).then(()=>toast('Saved'));
     };
   });
@@ -1782,7 +1865,7 @@ function markSession(wk, sid, done){
 function sessChip(o){
   const it=o.it;
   return `<button class="chip ${o.done?'done':''} ${it.timer&&it.timer.sid===o.sid?'timing':''}" data-key="s:${esc(o.sid)}" data-sess="${esc(o.sid)}" data-swk="${o.wk}" title="Drag to another day, or tap for options">
-    <span class="chip-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</span>
+    <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     <span class="chip-meta">${esc([minLabel(it.min),'whenever'].filter(Boolean).join(' · '))}</span></button>`;
 }
 function sessionModal(wk, sid){
@@ -1791,6 +1874,7 @@ function sessionModal(wk, sid){
   openModal(`<h3>${esc(it.name)}</h3>
     <div class="muted" style="margin-bottom:14px;">${esc(it.cat)} · whenever · week of ${fmt(wk)}${it.lastDone?' · last done '+fmt(it.lastDone):''}</div>
     ${timerBlock(s.id,{wk,sid},s.done)}
+    ${qChips(s.id)}
     <div class="form-grid">
       <div class="field"><label class="field-label" for="ss-day">Day</label><select id="ss-day"><option value="">Not on a day yet</option>${days.map((d,i)=>`<option value="${d}" ${d===s.day?'selected':''}>${DAYN[i]} · ${fmt(d)}</option>`).join('')}</select></div>
       <div class="field"><label class="field-label" for="ss-min">How long</label><select id="ss-min">${lengthOptions(it.min)}</select></div>
@@ -1862,8 +1946,7 @@ function addEventModal(day, pre){
         <div class="field"><label class="field-label" for="ae-time-h">Time (optional)</label>${timePicker('ae-time',pre.time||null)}</div>
         <div class="field"><label class="field-label" for="ae-min">How long</label><select id="ae-min">${lengthOptions(pre.min||null)}</select></div>
         <div class="field"><label class="field-label" for="ae-rep">Repeats</label><select id="ae-rep">${Object.entries(REPEAT_LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
-        <div class="field"><label class="field-label" for="ae-cat">Category</label><select id="ae-cat"><option value="" selected disabled hidden>Choose…</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="field"><label class="field-label" for="ae-goal">Life goal</label><select id="ae-goal">${goalOptions(null)}</select></div>
+        ${pillarField('ae-pillar', null, true)}
       </div>
       <div class="e-err" id="ae-err" hidden></div>
       <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Add event</button></div>
@@ -1874,8 +1957,7 @@ function addEventModal(day, pre){
         <div class="field"><label class="field-label" for="nt-date">Day</label><input id="nt-date" type="date" value="${day&&day>=todayISO()?day:todayISO()}" min="${todayISO()}"></div>
         <div class="field"><label class="field-label" for="nt-min">How long</label><select id="nt-min">${lengthOptions(null)}</select></div>
         <div class="field"><label class="field-label" for="nt-freq">How often</label><select id="nt-freq">${['Once','Weekly','Every 2 Weeks','Monthly','Quarterly','Semi-Annual','Annual','Ad Hoc'].map(f=>`<option value="${f}">${f==='Ad Hoc'?'Whenever':f}</option>`).join('')}</select></div>
-        <div class="field"><label class="field-label" for="nt-cat">Category</label><select id="nt-cat"><option value="" selected disabled hidden>Choose…</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
-        <div class="field wide"><label class="field-label" for="nt-goal">Life goal</label><select id="nt-goal">${goalOptions(null)}</select></div>
+        ${pillarField('nt-pillar', null, true)}
       </div>
       <div class="e-err" id="nt-err" hidden></div>
       <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ntok>Add task</button></div>
@@ -1892,10 +1974,10 @@ function addEventModal(day, pre){
       const err=m.querySelector('#ae-err'), fail=(t,sel)=>{ err.textContent=t; err.hidden=false; m.querySelector(sel).focus(); };
       const name=m.querySelector('#ae-name').value.trim(); if(!name) return fail('Give the event a name.','#ae-name');
       const date=m.querySelector('#ae-date').value; if(!date) return fail('Pick a date.','#ae-date');
-      const cat=m.querySelector('#ae-cat').value; if(!cat) return fail('Choose a category.','#ae-cat');
+      const pillar=m.querySelector('#ae-pillar').value; if(!pillar) return fail('Choose a Life Pillar.','#ae-pillar'); const cat=QK[pillar].name;
       const mv=m.querySelector('#ae-min').value;
       const r=m.querySelector('#ae-rep').value;
-      const data={name,cat,event:true,repeat:r,time:readTime(m,'ae-time'),freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r],type:'One-Time',min:mv===''?null:Number(mv),days:'',date,due:null,lastDone:null,goal:m.querySelector('#ae-goal').value||null};
+      const data={name,cat,event:true,repeat:r,time:readTime(m,'ae-time'),freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r],type:'One-Time',min:mv===''?null:Number(mv),days:'',date,due:null,lastDone:null,quarter:pillar};
       let nid=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,44)||'event'; nid+='-'+date.replace(/-/g,'');
       if(items[nid]) nid+='-'+Math.random().toString(36).slice(2,5);
       closeModal(); saveItem(nid,data).then(()=>toast('Added to '+fmt(date)));
@@ -1904,7 +1986,7 @@ function addEventModal(day, pre){
       const q=m.querySelector('#ae-q').value.trim().toLowerCase();
       const f=([id,it])=>!q||it.name.toLowerCase().includes(q)||it.cat.toLowerCase().includes(q);
       const due=dueThatWeek(m.querySelector('#ae-date2').value||day).filter(f), wl=whenever.filter(f);
-      const row=([id,it],tag)=>`<div class="pick"><div class="pick-main"><div class="pick-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</div>
+      const row=([id,it],tag)=>`<div class="pick"><div class="pick-main"><div class="pick-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</div>
         <div class="row-meta">${tag}${it.min?' · '+minLabel(it.min):''}</div></div><button class="icon-btn" data-put="${esc(id)}" aria-label="Schedule ${esc(it.name)}">+</button></div>`;
       m.querySelector('#ae-list').innerHTML=(due.length?'<div class="group-label">Due that week</div>'+due.map(x=>row(x,'due')).join(''):'')
         +(wl.length?'<div class="group-label">Whenever / one-time</div>'+wl.map(x=>row(x,x[1].type==='One-Time'?'one-time':'whenever')).join(''):'')
@@ -1915,10 +1997,10 @@ function addEventModal(day, pre){
       const err=m.querySelector('#nt-err'), fail=(t,sel)=>{ err.textContent=t; err.hidden=false; m.querySelector(sel).focus(); };
       const name=m.querySelector('#nt-name').value.trim(); if(!name) return fail('Give the task a name.','#nt-name');
       const date=m.querySelector('#nt-date').value; if(!date) return fail('Pick a day.','#nt-date');
-      const cat=m.querySelector('#nt-cat').value; if(!cat) return fail('Choose a category.','#nt-cat');
+      const pillar=m.querySelector('#nt-pillar').value; if(!pillar) return fail('Choose a Life Pillar.','#nt-pillar'); const cat=QK[pillar].name;
       const freq=m.querySelector('#nt-freq').value, mv=m.querySelector('#nt-min').value;
       const data={name,cat,freq,type:freq==='Once'?'One-Time':'Recurring',min:mv===''?null:Number(mv),days:'',date:null,
-        due:INTERVAL[freq]?date:null,lastDone:null,goal:m.querySelector('#nt-goal').value||null};
+        due:INTERVAL[freq]?date:null,lastDone:null,quarter:pillar};
       let nid=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'task';
       if(items[nid]) nid+='-'+Math.random().toString(36).slice(2,5);
       closeModal(); saveItem(nid,data); setPlanIn(mondayOf(date), nid, date); toast('Added to '+fmt(date));
@@ -2026,7 +2108,7 @@ function renderCalView(){
         <div class="day-free ${over?'over':''}">${over?h1(used-cap)+' h over':h1(cap-used)+' h free'}</div>
       </div>
       ${fixed?`<button type="button" class="day-fixed" data-rttoggle="${d}">${fixed}${rts.length?` <span class="rt-chev">· ${rtOpen.has(d)?'hide':'show'}</span>`:''}</button>`:''}
-      ${rts.length?`<div class="day-rt">${rts.map(([id,it])=>`<button class="chip rt" data-edit="${esc(id)}" title="Daily routine · tap to edit"><span class="chip-name">${esc(it.name)}</span>${it.min?`<span class="chip-meta">${esc(minLabel(it.min))}</span>`:''}</button>`).join('')}</div>`:''}
+      ${rts.length?`<div class="day-rt">${rts.map(([id,it])=>`<button class="chip rt" data-edit="${esc(id)}" title="Daily routine · tap to edit"><span class="chip-name">${esc(it.name)}</span>${rMin(it,i,viewWs,id)?`<span class="chip-meta">${esc(minLabel(rMin(it,i,viewWs,id)))}</span>`:''}</button>`).join('')}</div>`:''}
       <div class="day-body">${tasks.map(r=>here?taskChip(r):otherChip(r)).join('')}</div>
       ${d>=t?`<button class="add-day" data-addday="${d}">+ Add</button>`:''}
     </div>`;
@@ -2081,7 +2163,7 @@ function otherChip(o){
   const i=monthReg.push(o)-1, it=o.it, k=kind(it);
   const meta=[minLabel(it.min), o.late&&!o.done?'overdue':'', o.src==='repeat'&&!o.day?'due this week':'', k==='dated'?'dated':''].filter(Boolean).join(' · ');
   return `<button class="chip ${o.late&&!o.done?'late':''} ${o.done?'done':''} ${it.timer&&!it.timer.sid&&!o.done?'timing':''}" data-key="t:${esc(o.id)}" data-otask="${i}" title="Drag to a day, or tap for options">
-    <span class="chip-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</span>
+    <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     ${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
 }
 function moveOther(o, day){
@@ -2096,7 +2178,7 @@ function moveOther(o, day){
 function eventChip(r,day){
   const it=r.it;
   const meta=[timeLabel(it.time), minLabel(it.min), (it.repeat&&it.repeat!=='none')?'repeats':''].filter(Boolean).join(' · ');
-  return `<button class="chip ev ${r.done?'done':''}" data-key="e:${esc(r.id)}" data-event="${esc(r.id)}" data-eday="${day}" title="Event · tap to edit"><span class="chip-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</span>${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
+  return `<button class="chip ev ${r.done?'done':''}" data-key="e:${esc(r.id)}" data-event="${esc(r.id)}" data-eday="${day}" title="Event · tap to edit"><span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
 }
 function taskChip(r){
   if(r.eventDay) return eventChip(r,r.eventDay);
@@ -2104,7 +2186,7 @@ function taskChip(r){
   const it=r.it, k=kind(it);
   const meta=[minLabel(it.min), r.late&&!r.done?'overdue':'', k==='dated'?'dated':''].filter(Boolean).join(' · ');
   return `<button class="chip ${r.late&&!r.done?'late':''} ${r.done?'done':''} ${it.timer&&!it.timer.sid?'timing':''}" data-key="t:${esc(r.id)}" data-task="${esc(r.id)}" title="Drag to another day, or tap to move">
-    <span class="chip-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</span>
+    <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     ${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
 }
 function dayOptions(sel){ return weekDates().map((d,i)=>`<option value="${d}" ${d===sel?'selected':''}>${DAYN[i]} · ${fmt(d)}</option>`).join(''); }
@@ -2130,6 +2212,148 @@ function skipTask(id, wk){
   else if(k==='adhoc') setPlanIn(next, id, null);
   toast('Skipped. '+it.name+' is now in the week of '+fmt(next)+'.');
 }
+/* ---------- Life Pillars: the five kinds of time ----------
+   (earlier called quarters; the code keeps that name) 
+   item.quarter = maintain | build | play | connect | restore  (blank = a guess from the category)
+   settings/quarters = {allow:{maintain:h, ...}}   hours per week you want for each
+   plans/w<Monday> = {anchors:{quarter: item id}}  the one thing that makes the week count there */
+const QUARTERS=[
+  {k:'maintain', name:'Maintain', icon:'🧹', c:'var(--c-Other)',    tip:'running your life'},
+  {k:'build',    name:'Build',    icon:'🧱', c:'var(--c-Work)',     tip:'growing your life'},
+  {k:'play',     name:'Play',     icon:'🎨', c:'var(--c-Fun)',      tip:'fun'},
+  {k:'connect',  name:'Connect',  icon:'🤝', c:'var(--c-Personal)', tip:'people'},
+  {k:'restore',  name:'Restore',  icon:'🌿', c:'var(--c-Health)',   tip:'rest and quiet'}];
+const QK=Object.fromEntries(QUARTERS.map(q=>[q.k,q]));
+const Q_DEFAULT={maintain:6, build:8, play:5, connect:4, restore:5};
+let qSettings={allow:{...Q_DEFAULT}}, plansAll={};
+function qGuess(it){ const c=it.cat; return c==='Work'?'maintain' : c==='Fun'?'play' : c==='Service'?'connect' : c==='Health'?'build' : 'maintain'; }
+function qGoalMap(){ return (qSettings&&qSettings.goalMap)||{}; }
+function qOf(it){ if(!it) return null; if(QK[it.quarter]) return it.quarter; const g=it.goal&&qGoalMap()[it.goal]; return QK[g]?g:qGuess(it); }
+function qIsGuess(it){ return it && !QK[it.quarter] && !(it.goal&&QK[qGoalMap()[it.goal]]) && it.cat!=='Work'; }
+function itemColor(it){ if(!it) return 'var(--c-Other)'; if(it.cat==='Work') return 'var(--c-Work)'; const q=qOf(it); return q?QK[q].c:'var(--c-Other)'; }
+/* the Life Pillar dropdown used by the task and event forms */
+function pillarField(id, it, isNew){
+  const sel = QK[it&&it.quarter] ? it.quarter : (!isNew && it ? qOf(it) : '');
+  return `<div class="field wide"><label class="field-label" for="${id}">Life Pillar</label><select id="${id}">${isNew||!sel?'<option value="" selected disabled hidden>Choose a pillar…</option>':''}${QUARTERS.map(q=>`<option value="${q.k}" ${q.k===sel?'selected':''}>${q.icon} ${q.name} · ${q.tip}</option>`).join('')}</select></div>`;
+}
+function qSelect(sel){ return `<option value="">Let the app guess</option>`+QUARTERS.map(q=>`<option value="${q.k}" ${q.k===sel?'selected':''}>${q.icon} ${q.name} · ${q.tip}</option>`).join(''); }
+function qChips(id){
+  const it=items[id]; if(!it) return ''; const cur=qOf(it), guess=qIsGuess(it);
+  return `<div class="q-pick"><div class="field-label">Life Pillar${guess?' <span class="q-guess">· guessed, tap to set</span>':''}</div><div class="q-chips">${QUARTERS.map(q=>`<button type="button" class="q-chip ${q.k===cur?'on':''} ${q.k===cur&&guess?'guess':''}" data-qset="${q.k}" data-qid="${esc(id)}" style="--qc:${q.c}">${q.icon} ${q.name}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-qset]'); if(!b) return; e.stopPropagation();
+  const id=b.dataset.qid, it=items[id]; if(!it) return; saveItem(id,{...it, quarter:b.dataset.qset});
+  b.parentNode.querySelectorAll('.q-chip').forEach(x=>x.classList.toggle('on',x===b)); b.parentNode.querySelectorAll('.q-chip').forEach(x=>x.classList.remove('guess'));
+  const g=b.closest('.q-pick').querySelector('.q-guess'); if(g) g.remove(); toast(it.name+' → '+QK[b.dataset.qset].name); }, true);
+function planFor(wk){ return plansAll['w'+wk]||{anchors:{}}; }
+function setAnchor(wk, q, id){
+  const cur=planFor(wk), anchors={...(cur.anchors||{})}; if(id) anchors[q]=id; else delete anchors[q];
+  const doc={...cur, anchors}; plansAll['w'+wk]=doc; render(); if(db) write('plans/w'+wk,()=>db.doc('plans/w'+wk).set(doc));
+}
+/* hours planned and done in each quarter for the week on screen */
+function quarterTotals(){
+  const rows=viewRows(), T={}; QUARTERS.forEach(q=>T[q.k]={plan:0,done:0,n:0,guessed:0,work:0});
+  rows.forEach(r=>{ const q=qOf(r.it); if(!q||!T[q]) return; const m=r.it.min||0; T[q].plan+=m; T[q].n++; if(r.done) T[q].done+=m; if(qIsGuess(r.it)) T[q].guessed++; });
+  // daily routines (not work) count too, on each day they happen
+  const dates=weekDates(viewWs);
+  Object.entries(items).forEach(([id,it])=>{ if(kind(it)!=='routine'||it.paused) return; const q=qOf(it); if(!T[q]) return; const isW=it.cat==='Work';
+    const p=parseDays(it.days), o=((plansAll['w'+viewWs]||{}).rmins||{})[id]||{};
+    dates.forEach((d,i)=>{ if(((!p.wd.length||p.wd.includes(i))&&(!p.months.length||p.months.includes(fromISO(d).getMonth()))) || o[i]!=null){ const m=rMin(it,i,viewWs,id); T[q].plan+=m; if(isW) T[q].work+=m; if(d<todayISO()) T[q].done+=m; } }); });
+  return T;
+}
+function renderPlanCard(){
+  const el=document.getElementById('cv-plan-card'); if(!el) return;
+  const T=quarterTotals(), plan=planFor(viewWs), here=viewWs===ws, past=viewWe()<todayISO();
+  const anchorsSet=Object.keys(plan.anchors||{}).filter(q=>items[plan.anchors[q]]).length;
+  const guessed=Object.values(items).filter(it=>!it.archived&&qIsGuess(it)).length;
+  const short=QUARTERS.filter(q=>{ const a=(qSettings.allow[q.k]||0)*60; return q.k!=='maintain' && a && ((past?T[q.k].done:T[q.k].plan)-T[q.k].work) < a*0.6; });
+  const capHit=(qSettings.allow.maintain||0)*60 && (T.maintain.plan-T.maintain.work)>(qSettings.allow.maintain||0)*60;
+  el.innerHTML=`<div class="qp-head"><div class="card-h">${past?'How the week went':'Plan my week'} <span class="eyebrow">${anchorsSet} of 5 anchors</span></div>
+      <button class="link-btn" data-qallow>Set hours</button></div>
+    <div class="muted" style="margin:2px 0 12px;">${past?'What each Life Pillar got, against the hours you wanted.':'Hours planned in each Life Pillar against what you want, and one anchor for each: the thing that makes the week count there.'}</div>
+    <div class="qp-rows">${QUARTERS.map(q=>{ const t=T[q.k], allow=(qSettings.allow[q.k]||0)*60+t.work, max=Math.max(allow,t.plan,1)*1.08;
+      const aId=(plan.anchors||{})[q.k], a=aId&&items[aId];
+      return `<div class="qp-row" style="--qc:${q.c}">
+        <div class="qp-name"><span class="qp-icon">${q.icon}</span><div><b>${q.name}</b><small>${t.work?`incl. ${h1(t.work)} h work`:q.tip}</small></div></div>
+        <div class="qp-bar" title="${h1(t.done)} h done · ${h1(t.plan)} h planned · want ${h1(allow)} h${t.work?` (incl. ${h1(t.work)} h work)`:''}"><span class="qp-plan" style="width:${(t.plan/max*100).toFixed(1)}%"></span><span class="qp-done" style="width:${(t.done/max*100).toFixed(1)}%"></span>${allow?`<span class="qp-goal" style="left:${(allow/max*100).toFixed(1)}%"></span>`:''}</div>
+        <div class="qp-num ${q.k==='maintain'?(allow&&t.plan>allow?'low':''):(allow&&(t.plan-t.work)<(allow-t.work)*0.6?'low':'')}">${h1(t.plan)}<small> / ${h1(allow)} h</small></div>
+        <button class="qp-anchor ${a?'set':''}" data-qanchor="${q.k}">${a?`★ ${esc(a.name)}`:(past?'No anchor':'+ Anchor')}</button>
+      </div>`; }).join('')}</div>
+    <div class="qp-foot">${capHit?`<span class="qp-warn">🧹 Maintain is over its cap. Push a chore to next week.</span>`:''}${short.length?`<span class="qp-warn">${past?'Got shortchanged':'Running light'}: ${short.map(q=>q.icon+' '+q.name).join(', ')}</span>`:(capHit?'':'<span class="qp-ok">Every pillar is getting its time.</span>')}
+      ${guessed?`<button class="link-btn" data-qsort>${guessed} task${guessed>1?'s':''} still guessed · sort them</button>`:''}</div>`;
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-qallow]')) return allowModal();
+  if(e.target.closest('[data-qsort]')) return sortModal();
+  const an=e.target.closest('[data-qanchor]'); if(an) return anchorModal(an.dataset.qanchor);
+});
+function allowModal(){
+  openModal(`<h3>Hours you want each week</h3><div class="muted" style="margin-bottom:12px;">A target for each Life Pillar, not counting work, which is added on top automatically. Maintain is a cap for chores and errands: when it's used up, the rest waits.</div>
+    <div class="form-grid">${QUARTERS.map(q=>`<div class="field"><label class="field-label" for="qa-${q.k}">${q.icon} ${q.name}</label><input id="qa-${q.k}" type="number" min="0" max="80" step="0.5" value="${qSettings.allow[q.k]??''}"></div>`).join('')}</div>
+    <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Save</button></div>`, m=>{
+    m.querySelector('[data-x]').onclick=closeModal;
+    m.querySelector('[data-ok]').onclick=()=>{ const allow={}; QUARTERS.forEach(q=>{ const v=m.querySelector('#qa-'+q.k).value; allow[q.k]=v===''?0:Math.max(0,Number(v)); });
+      qSettings={...qSettings, allow}; closeModal(); render(); if(db) write('settings/quarters',()=>db.doc('settings/quarters').set(qSettings)); toast('Saved'); };
+  });
+}
+function anchorModal(q){
+  const Q=QK[q], wk=viewWs, rows=viewRows().filter(r=>qOf(r.it)===q), inWk=new Set(rows.map(r=>r.id)), cur=(planFor(wk).anchors||{})[q];
+  const more=Object.entries(items).filter(([id,it])=>!inWk.has(id)&&!it.archived&&qOf(it)===q&&(kind(it)==='adhoc'||kind(it)==='recurring')).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const row=(id,it,tag)=>`<button class="qa-row ${id===cur?'on':''}" data-pick="${esc(id)}"><span>${esc(it.name)}</span><small>${tag}${it.min?' · '+minLabel(it.min):''}</small></button>`;
+  openModal(`<h3>${Q.icon} ${Q.name} anchor</h3><div class="muted" style="margin-bottom:10px;">The one ${Q.tip} thing that would make this week count.</div>
+    <div class="pick-list">${rows.length?'<div class="group-label">Already this week</div>'+[...new Map(rows.map(r=>[r.id,r])).values()].map(r=>row(r.id,r.it,r.day?dow(r.day):'not on a day yet')).join(''):''}
+      ${more.length?'<div class="group-label">Add one to this week</div>'+more.map(([id,it])=>row(id,it,'whenever')).join(''):''}
+      ${!rows.length&&!more.length?`<div class="empty">Nothing is marked ${Q.name} yet. Open a task and set its Life Pillar.</div>`:''}</div>
+    <div class="m-actions">${cur?'<button class="btn ghost btn-sm" data-clear>No anchor</button>':''}<span class="spacer"></span><button class="btn ghost" data-x>Close</button></div>`, m=>{
+    m.querySelector('[data-x]').onclick=closeModal;
+    const cl=m.querySelector('[data-clear]'); if(cl) cl.onclick=()=>{ closeModal(); setAnchor(wk,q,null); };
+    m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pick; closeModal();
+      if(!inWk.has(id)) { const it=items[id]; if(kind(it)==='recurring') saveItem(id,{...it,due:wk}); else setPlanIn(wk,id,null); }
+      setAnchor(wk,q,id); toast('★ '+items[id].name+' is your '+Q.name+' anchor'); });
+  });
+}
+function sortModal(){
+  const list=Object.entries(items).filter(([id,it])=>!it.archived&&qIsGuess(it)).sort((a,b)=>a[1].cat.localeCompare(b[1].cat)||a[1].name.localeCompare(b[1].name));
+  openModal(`<h3>Sort your tasks</h3><div class="muted" style="margin-bottom:10px;">Tap the Life Pillar for each. The faded one is the app's guess.</div>
+    <div class="pick-list">${list.map(([id,it])=>`<div class="qs-row"><div class="qs-name">${esc(it.name)}<small>${esc(it.cat)}</small></div>${qChips(id).replace(/<div class="field-label">[\s\S]*?<\/div>/,'')}</div>`).join('')}</div>
+    <div class="m-actions"><span class="spacer"></span><button class="btn" data-x>Done</button></div>`, m=>{ m.querySelector('[data-x]').onclick=()=>{ closeModal(); render(); }; });
+}
+
+/* ---------- Pillars tab ---------- */
+const openPillars=new Set();
+function renderPillars(){
+  const year=new Date().getFullYear(), live=Object.entries(items).filter(([id,it])=>!it.archived);
+  const yh={}, cnt={}; QUARTERS.forEach(q=>{ yh[q.k]=0; cnt[q.k]=[]; });
+  Object.values(items).forEach(it=>{ const p=qOf(it); if(p) yh[p]+=yearHoursFor(it,year); });
+  live.forEach(([id,it])=>{ const p=qOf(it); if(p) cnt[p].push([id,it]); });
+  // old goals: point each one at a pillar so its tasks (and their 2026 hours) count there
+  const gl=goalList(), gm=qGoalMap();
+  const conv=document.getElementById('p-convert');
+  conv.hidden=!gl.length;
+  if(gl.length){
+    const todo=gl.filter(([gid])=>!QK[gm[gid]]).length;
+    conv.innerHTML=`<div class="card-h">Your old life goals <span class="eyebrow">${todo?todo+' to sort':'all sorted'}</span></div>
+      <div class="muted" style="margin:2px 0 10px;">Pick the pillar each old goal belongs to. Its tasks, and the hours they’ve logged in ${year}, then count toward that pillar. A task you’ve set a pillar on yourself keeps its own.</div>
+      ${gl.map(([gid,g])=>{ const n=Object.values(items).filter(it=>it.goal===gid).length, h=Object.values(items).filter(it=>it.goal===gid).reduce((s,it)=>s+yearHoursFor(it,year),0);
+        return `<div class="pc-row"><div class="pc-name">${esc(g.name)}<small>${n} task${n===1?'':'s'} · ${Math.round(h).toLocaleString()} h in ${year}</small></div>
+          <div class="q-chips">${QUARTERS.map(q=>`<button type="button" class="q-chip ${gm[gid]===q.k?'on':''}" data-gmap="${esc(gid)}" data-p="${q.k}" style="--qc:${q.c}">${q.icon} ${q.name}</button>`).join('')}</div></div>`; }).join('')}`;
+  }
+  document.getElementById('p-list').innerHTML=QUARTERS.map(q=>{ const list=cnt[q.k].sort((a,b)=>a[1].name.localeCompare(b[1].name)), open=openPillars.has(q.k), guessed=list.filter(([,it])=>qIsGuess(it)).length;
+    return `<div class="card pl-card" style="--qc:${q.c}">
+      <button type="button" class="pl-head" data-ptoggle="${q.k}" aria-expanded="${open}"><span class="qp-icon">${q.icon}</span>
+        <span class="pl-title"><b>${q.name}</b><small>${q.tip}</small></span>
+        <span class="pl-stats"><span><b>${h1(((qSettings.allow||{})[q.k]||0)*60)}</b> h / week wanted${q.k==='maintain'?' + work':''}</span><span><b>${Math.round(yh[q.k]).toLocaleString()}</b> h in ${year}</span><span><b>${list.length}</b> task${list.length===1?'':'s'}${guessed?` · ${guessed} guessed`:''}</span></span>
+        <span class="fold-chev">▾</span></button>
+      ${open?`<div class="pl-tasks">${list.length?list.map(([id,it])=>`<div class="qs-row"><div class="qs-name">${esc(it.name)}<small>${esc(it.freq||'')}${it.min?' · '+minLabel(it.min):''}${qIsGuess(it)?' · guessed':''}</small></div>${qChips(id).replace(/<div class="field-label">[\s\S]*?<\/div>/,'')}</div>`).join(''):'<div class="empty">Nothing here yet.</div>'}</div>`:''}
+    </div>`; }).join('');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-ptoggle]'); if(t){ const k=t.dataset.ptoggle; openPillars.has(k)?openPillars.delete(k):openPillars.add(k); renderPillars(); return; }
+  const g=e.target.closest('[data-gmap]'); if(g){ const gid=g.dataset.gmap, p=g.dataset.p, gm={...qGoalMap()};
+    gm[gid]=p; qSettings={...qSettings, goalMap:gm}; render(); if(db) write('settings/quarters',()=>db.doc('settings/quarters').set(qSettings));
+    toast((goals[gid]?goals[gid].name:'Goal')+' → '+QK[p].name); }
+});
+
 function wireDelete(m,id){
   const del=m.querySelector('[data-delete]'); if(!del) return; let armed=false;
   del.onclick=()=>{ if(!armed){ armed=true; del.textContent=kind(items[id]||{})==='recurring'||kind(items[id]||{})==='routine'?'Tap again: deletes it for good':'Tap again to delete'; return; }
@@ -2273,6 +2497,7 @@ function taskModal(id){
   openModal(`<h3>${esc(it.name)}</h3>
     <div class="muted" style="margin-bottom:14px;">${esc(it.cat)}${it.min?' · '+minLabel(it.min):''}${k==='dated'?' · fixed date':''}</div>
     ${timerBlock(id,null,r.done)}
+    ${qChips(id)}
     <div class="form-grid">
       <div class="field"><label class="field-label" for="m-day">Day</label><select id="m-day">${k==='dated'?'':'<option value="">Not on a day yet</option>'}${dayOptions(cur)}</select></div>
       <div class="field"><label class="field-label" for="m-min">Minutes</label><input id="m-min" type="number" min="0" step="5" value="${it.min??''}"></div>
@@ -2303,7 +2528,7 @@ function taskModal(id){
 function addToDayModal(day){
   const unplanned=weekList().filter(r=>!r.done && !taskDay(r));
   const whenever=Object.entries(items).filter(([id,it])=>kind(it)==='adhoc' && !it.archived && !weekDoc.plan[id]);
-  const row=(id,it,tag)=>`<div class="pick"><div class="pick-main"><div class="pick-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</div>
+  const row=(id,it,tag)=>`<div class="pick"><div class="pick-main"><div class="pick-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</div>
       <div class="row-meta">${tag}${it.min?' · '+minLabel(it.min):''}</div></div><button class="icon-btn" data-put="${esc(id)}" aria-label="Put ${esc(it.name)} on ${dow(day)}">+</button></div>`;
   openModal(`<h3>Add to ${dow(day)}, ${fmt(day)}</h3>
     <input id="m-q" type="search" placeholder="Search" aria-label="Search" style="margin-top:8px;">
@@ -2446,7 +2671,7 @@ function renderDay(){
   if(d===t){ const n=new Date(), nm=n.getHours()*60+n.getMinutes(); if(nm>=a&&nm<=b) h+=`<div class="dv-now" style="top:${(nm-a)/60*DV_H}px"></div>`; }
   timed.forEach(x=>{ const r=x.r, j=dvReg.push(r)-1, ev=r.eventDay||r.src==='event', hgt=Math.max(22,x.dur/60*DV_H-3);
     const st=fromMin(x.s), en=fromMin(Math.min(24*60-1,x.s+x.dur));
-    h+=`<button class="dv-block ${ev?'ev':''} ${r.done?'done':''} ${hgt<40?'short':''}" ${dvAttrs(r)} data-dvitem="${j}" style="top:${((x.s-a)/60*DV_H+1).toFixed(1)}px;height:${hgt.toFixed(1)}px;left:calc(${(x.lane/x.n*100).toFixed(2)}% + 2px);width:calc(${(100/x.n).toFixed(2)}% - 4px);--c:${catColor(r.it.cat)}">
+    h+=`<button class="dv-block ${ev?'ev':''} ${r.done?'done':''} ${hgt<40?'short':''}" ${dvAttrs(r)} data-dvitem="${j}" style="top:${((x.s-a)/60*DV_H+1).toFixed(1)}px;height:${hgt.toFixed(1)}px;left:calc(${(x.lane/x.n*100).toFixed(2)}% + 2px);width:calc(${(100/x.n).toFixed(2)}% - 4px);--c:${itemColor(r.it)}">
       <span class="dv-b-name">${esc(r.it.name)}</span><span class="dv-b-time">${timeLabel(st)}–${timeLabel(en)}</span></button>`; });
   tl.innerHTML=h+'</div>';
 }
@@ -2529,24 +2754,55 @@ function renderRoutines(){
   if(!loaded){ el.innerHTML='<div class="empty">Loading…</div>'; return; }
   if(!list.length){ el.innerHTML='<div class="empty">No routines yet. Add one below.</div>'; return; }
   el.innerHTML=list.map(([id,it])=>{
-    const wd=routineDays(it), p=parseDays(it.days);
-    const weekly=(it.min||0)*wd.length;
+    const wd=routineDays(it), p=parseDays(it.days), byDay=Array.isArray(it.dayMin), isWork=it.cat==='Work';
+    const weekly=wd.reduce((s,i)=>s+rMin(it,i),0), qq=qOf(it);
     return `<div class="routine ${it.paused?'paused':''}">
       <div class="r-top">
-        <div class="r-main"><div class="row-name"><span class="dot" style="background:${catColor(it.cat)}"></span>${esc(it.name)}</div>
-          <div class="row-meta">${esc(it.cat)}${p.months.length?' · '+esc(p.months.map(m=>MONTH_FULL[m]).join(', '))+' only':''}${it.paused?' · paused':' · '+h1(weekly)+' h / week'}</div></div>
-        <label class="r-min"><input type="number" min="0" step="5" value="${it.min??''}" data-rmin="${esc(id)}" aria-label="Minutes per day for ${esc(it.name)}"><span>min</span></label>
+        <div class="r-main"><div class="row-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</div>
+          <div class="row-meta">${qq?QK[qq].icon+' '+QK[qq].name:''}${isWork?' · work':''}${rWeekChanged(ws,id)?' · <b class="r-wk-note">this week: '+[0,1,2,3,4,5,6].filter(i=>rDayVal(it,i,ws,id)).map(i=>DAYN[i]+' '+(+(rDayVal(it,i,ws,id)/60).toFixed(2))).join(' · ')+' h</b>':''}${p.months.length?' · '+esc(p.months.map(m=>MONTH_FULL[m]).join(', '))+' only':''}${it.paused?' · paused':' · '+h1(weekly)+' h / week'}</div></div>
+        ${byDay?`<span class="r-varies">${h1(weekly)} h / week</span>`:`<label class="r-min"><input type="number" min="0" step="5" value="${it.min??''}" data-rmin="${esc(id)}" aria-label="Minutes per day for ${esc(it.name)}"><span>min</span></label>`}
       </div>
       <div class="r-bottom">
         <div class="r-days" role="group" aria-label="Days for ${esc(it.name)}">${DAYN.map((d,i)=>`<button class="r-day ${wd.includes(i)?'on':''}" data-rday="${esc(id)}" data-i="${i}" aria-pressed="${wd.includes(i)}">${d[0]}${d==='Thu'?'h':d==='Sun'?'u':''}</button>`).join('')}</div>
         <div class="r-actions">
+          ${`<select class="r-pillar" data-rpillar="${esc(id)}" aria-label="Life Pillar for ${esc(it.name)}">${QUARTERS.map(q=>`<option value="${q.k}" ${q.k===qq?'selected':''}>${q.icon} ${q.name}</option>`).join('')}</select>`}
+          <button class="later ${rWeekChanged(ws,id)?'r-wk-on':''}" data-rweek="${esc(id)}">${rWeekChanged(ws,id)?'✎ This week':'This week only'}</button>
+          <button class="later" data-rbyday="${esc(id)}">${byDay?'Same every day':'Hours by day'}</button>
           <button class="later" data-rpause="${esc(id)}">${it.paused?'Resume':'Pause'}</button>
           <button class="icon-btn" data-edit="${esc(id)}" aria-label="Edit ${esc(it.name)}">✎</button>
         </div>
       </div>
+      ${byDay?`<div class="r-daymins">${wd.map(i=>`<label class="r-dm"><span>${DAYN[i]}</span><input type="number" min="0" max="24" step="0.25" value="${+(rMin(it,i)/60).toFixed(2)}" data-rdmin="${esc(id)}" data-i="${i}" aria-label="Hours on ${DAYN[i]} for ${esc(it.name)}"><span>h</span></label>`).join('')}</div>`:''}
     </div>`;
   }).join('');
 }
+document.addEventListener('change',e=>{
+  const dm=e.target.closest('[data-rdmin]'); if(dm){ const id=dm.dataset.rdmin, i=Number(dm.dataset.i), it=items[id]; const arr=[...(it.dayMin||Array(7).fill(null))];
+    arr[i]=dm.value===''?0:Math.max(0,Math.round(Number(dm.value)*60)); saveItem(id,{...it,dayMin:arr}); toast(DAYN[i]+': '+minLabel(arr[i])); return; }
+  const rp=e.target.closest('[data-rpillar]'); if(rp){ const id=rp.dataset.rpillar; saveItem(id,{...items[id],quarter:rp.value}); toast(items[id].name+' → '+QK[rp.value].name); }
+});
+function weekRoutineModal(id, wk){
+  const it=items[id]; if(!it) return; const p=parseDays(it.days), o=((plansAll['w'+wk]||{}).rmins||{})[id]||{};
+  const usual=i=>((!p.wd.length||p.wd.includes(i))?(Array.isArray(it.dayMin)&&it.dayMin[i]!=null?it.dayMin[i]:(it.min||0)):0);
+  openModal(`<h3>${esc(it.name)} · week of ${fmt(wk)}</h3>
+    <div class="muted" style="margin-bottom:12px;">Hours for each day of this week only. Every other week stays at the usual hours. Put 0 for a day off.</div>
+    <div class="r-daymins">${[0,1,2,3,4,5,6].map(i=>`<label class="r-dm"><span>${DAYN[i]}<br><small>${fmt(addDays(wk,i))}</small></span><input type="number" min="0" max="24" step="0.25" value="${+(((o[i]!=null)?o[i]:usual(i))/60).toFixed(2)}" data-wi="${i}"><span>h</span></label>`).join('')}</div>
+    <div class="m-actions">${Object.keys(o).length?'<button class="btn ghost btn-sm" data-reset>Back to usual</button>':''}<span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Save this week</button></div>`, m=>{
+    m.querySelector('[data-x]').onclick=closeModal;
+    const save=rm=>{ const cur=plansAll['w'+wk]||{anchors:{}}, all={...(cur.rmins||{})}; if(rm) all[id]=rm; else delete all[id];
+      const doc={...cur, rmins:all}; plansAll['w'+wk]=doc; closeModal(); render(); if(db) write('plans/w'+wk,()=>db.doc('plans/w'+wk).set(doc)); };
+    const rs=m.querySelector('[data-reset]'); if(rs) rs.onclick=()=>{ save(null); toast('Back to the usual hours'); };
+    m.querySelector('[data-ok]').onclick=()=>{ const rm={}; m.querySelectorAll('[data-wi]').forEach(inp=>{ const i=Number(inp.dataset.wi), v=inp.value===''?0:Math.max(0,Math.round(Number(inp.value)*60)); if(v!==usual(i)) rm[i]=v; });
+      save(Object.keys(rm).length?rm:null); toast(Object.keys(rm).length?it.name+' set for this week':'Same as usual'); };
+  });
+}
+document.addEventListener('click',e=>{
+  const w=e.target.closest('[data-rweek]'); if(w){ weekRoutineModal(w.dataset.rweek, ws); return; }
+  const fx=e.target.closest('button.day-fixed'); if(fx && !isPhone()){ const wid=Object.entries(items).find(([id,it])=>kind(it)==='routine'&&it.cat==='Work'&&!it.paused); if(wid) weekRoutineModal(wid[0], viewWs); return; }
+  const b=e.target.closest('[data-rbyday]'); if(!b) return; const id=b.dataset.rbyday, it=items[id];
+  if(Array.isArray(it.dayMin)){ const c={...it}; delete c.dayMin; saveItem(id,c); toast('Same length every day'); }
+  else { const arr=Array(7).fill(null); routineDays(it).forEach(i=>arr[i]=it.min||0); saveItem(id,{...it,dayMin:arr}); toast('Set the hours for each day'); }
+});
 function setRoutineMin(id, v){
   const it=items[id]; const n=v===''?null:Math.max(0,Number(v));
   if(n===it.min) return;
@@ -2572,23 +2828,18 @@ function editModal(id, defaults){
     <div class="muted" style="margin-bottom:14px;">Months or seasons in “Days” (October, Spring) keep a task to that time of year.</div>
     <div class="form-grid">
       <div class="field wide"><label class="field-label" for="e-name">Name</label><input id="e-name" value="${esc(it.name)}" placeholder="What’s the task?"></div>
-      <div class="field"><label class="field-label" for="e-cat">Category</label>
-        <select id="e-cat">${ph(it.cat)}${cats.map(c=>`<option ${c===it.cat?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">+ New category…</option></select>
-        <input id="e-cat-new" placeholder="New category name" hidden></div>
+      ${pillarField('e-pillar', it, !id)}
       <div class="field"><label class="field-label" for="e-freq">How often</label><select id="e-freq">${ph(it.freq)}${FREQS.map(f=>`<option ${f===it.freq?'selected':''}>${f}</option>`).join('')}</select></div>
       <div class="field"><label class="field-label" for="e-min">Minutes</label><input id="e-min" type="number" min="0" step="5" value="${it.min??''}" placeholder="e.g. 30"></div>
       <div class="field"><label class="field-label" for="e-type">Kind</label><select id="e-type">${ph(it.type)}${['Recurring','One-Time'].map(t=>`<option ${t===it.type?'selected':''}>${t}</option>`).join('')}</select></div>
       <div class="field wide"><label class="field-label" for="e-days">Days or months</label><input id="e-days" value="${esc(it.days||'')}" placeholder="Mon, Thu · October · Spring"></div>
       <div class="field"><label class="field-label" for="e-due">Next due</label><input id="e-due" type="date" value="${it.due||''}"></div>
       <div class="field"><label class="field-label" for="e-date">Or a fixed date</label><input id="e-date" type="date" value="${it.date||''}"></div>
-      <div class="field wide"><label class="field-label" for="e-goal">Life goal</label><select id="e-goal">${goalOptions(it.goal)}</select></div>
     </div>
     <div class="e-err" id="e-err" hidden></div>
     <div class="m-actions">${id?'<button class="btn danger btn-sm" data-del>Delete</button>':''}<span class="spacer"></span>
       <button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>${id?'Save':'Add'}</button></div>`, m=>{
     const v=s=>m.querySelector(s).value;
-    const catSel=m.querySelector('#e-cat'), catNew=m.querySelector('#e-cat-new');
-    catSel.addEventListener('change',()=>{ catNew.hidden=catSel.value!=='__new'; if(!catNew.hidden) catNew.focus(); });
     m.querySelector('[data-x]').onclick=closeModal;
     const del=m.querySelector('[data-del]');
     if(del) del.onclick=()=>{ if(!armed){ armed=true; del.textContent='Tap again to delete'; return; }
@@ -2597,13 +2848,14 @@ function editModal(id, defaults){
       const err=m.querySelector('#e-err');
       const fail=(msg,sel)=>{ err.textContent=msg; err.hidden=false; m.querySelector(sel).focus(); };
       const name=v('#e-name').trim(); if(!name) return fail('Give the task a name.','#e-name');
-      const cat=catSel.value==='__new'?catNew.value.trim():catSel.value;
-      if(!cat) return fail('Choose a category, or add a new one.', catSel.value==='__new'?'#e-cat-new':'#e-cat');
+      const pEl=m.querySelector('#e-pillar'), pillar=pEl?pEl.value:null;
+      if(pEl && !pillar) return fail('Choose a Life Pillar.','#e-pillar');
+      const cat=it.cat || (pillar?QK[pillar].name:'Other');
       const freq=v('#e-freq'); if(!freq) return fail('Choose how often it happens.','#e-freq');
       const type=v('#e-type') || (freq==='Once'?'One-Time':'Recurring');
       const minV=v('#e-min');
       const data={...it, name, cat, freq, type, min:minV===''?null:Number(minV),
-        days:v('#e-days').trim(), due:v('#e-due')||null, date:v('#e-date')||null, goal:v('#e-goal')||null};
+        days:v('#e-days').trim(), due:v('#e-due')||null, date:v('#e-date')||null, quarter:pillar||it.quarter||null};
       if(INTERVAL[data.freq] && !data.date && !data.due) data.due=todayISO();
       let nid=id || (name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'task');
       if(!id && items[nid]) nid+='-'+Math.random().toString(36).slice(2,6);
@@ -2665,6 +2917,8 @@ loadWeather();
   db.doc('settings/main').onSnapshot(s=>{ if(s.exists) settings={...DEFAULT_SETTINGS,...s.data()}; render(); });
   db.collection('quotes').onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); quotes=n; quotesLoaded=true; advanceQuoteOnce(); renderQuote(); if(tab==='year') renderQuoteList(); });
   db.doc('settings/quote').onSnapshot(s=>{ quoteState=s.exists?{...s.data()}:{i:-1}; advanceQuoteOnce(); renderQuote(); }, ()=>{ if(quoteState===null){ quoteState={i:-1}; advanceQuoteOnce(); } });
+  db.doc('settings/quarters').onSnapshot(s=>{ if(s.exists){ const d=s.data(); qSettings={...d, allow:{...Q_DEFAULT,...(d.allow||{})}}; } render(); });
+  db.collection('plans').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); plansAll=n; render(); });
   db.collection('days').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); daysAll=n; if(tab==='day') render(); });
   db.collection('weeks').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); weeksAll=n; if(tab==='month') renderMonth(); else if(tab==='calendar' && viewWs!==ws) render(); });
   db.doc('weeks/w'+ws).onSnapshot(s=>{ const d=s.exists?s.data():{}; weekDoc={added:Array.isArray(d.added)?[...d.added]:[], plan:(d.plan&&typeof d.plan==='object')?{...d.plan}:{}, sessions:(d.sessions&&typeof d.sessions==='object')?JSON.parse(JSON.stringify(d.sessions)):{}, order:(d.order&&typeof d.order==='object')?JSON.parse(JSON.stringify(d.order)):{}}; render(); });
