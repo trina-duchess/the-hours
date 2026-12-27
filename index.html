@@ -633,6 +633,53 @@
   .link-btn { background:none; border:none; padding:2px 0; font:inherit; color:var(--accent-dark); cursor:pointer; }
   .link-btn:hover { text-decoration:underline; }
 </style>
+<style>
+  /* Day view */
+  .dv-wrap { display:grid; grid-template-columns:minmax(220px,300px) minmax(0,1fr); gap:16px; align-items:start; }
+  .dv-tray-card { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow-y:auto; }
+  .dv-tray { display:flex; flex-direction:column; gap:6px; min-height:60px; border-radius:8px; }
+  .dv-tray.drag-over, .dv-any.drag-over, .dv-tl.drag-over { outline:2px dashed var(--accent); outline-offset:3px; }
+  .dv-day { padding:18px 18px 22px; }
+  .dv-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .dv-wx { display:flex; align-items:center; gap:12px; font-family:var(--f-mono); font-variant-numeric:tabular-nums; }
+  .dv-wx-i { font-size:38px; line-height:1; font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif; }
+  .dv-wx b { font-family:var(--f-display); font-size:28px; font-weight:500; }
+  .dv-wx .wx-lo { font-family:var(--f-display); font-size:20px; color:var(--ink-faded); }
+  .dv-wx .muted { font-family:var(--f-body); }
+  .dv-free { text-align:right; margin-left:auto; font-family:var(--f-mono); color:var(--good); } .dv-free b { font-family:var(--f-display); font-size:28px; font-weight:500; }
+  .dv-free.over { color:var(--over); } .dv-free .muted { font-family:var(--f-body); }
+  .dv-label { font-family:var(--f-mono); font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-faded); margin-bottom:6px; }
+  .dv-any { background:var(--bg); border:1px dashed var(--line-strong); border-radius:10px; padding:10px 12px; margin-bottom:14px; }
+  .dv-any-list { display:flex; flex-wrap:wrap; gap:6px; }
+  .dv-any-list .chip { width:auto; flex:0 1 220px; }
+  .dv-tl { position:relative; padding-left:58px; }
+  .dv-grid { position:relative; }
+  .dv-hour { position:absolute; left:-58px; right:0; border-top:1px solid var(--line); }
+  .dv-hour span { position:absolute; left:0; top:-8px; width:50px; text-align:right; font-family:var(--f-mono); font-size:10.5px; color:var(--ink-faded); background:var(--paper); padding-right:6px; }
+  .dv-hour:first-child span { top:2px; }
+  .dv-now { position:absolute; left:-6px; right:0; border-top:2px solid var(--over); z-index:3; pointer-events:none; }
+  .dv-now::before { content:''; position:absolute; left:-4px; top:-6px; width:10px; height:10px; border-radius:50%; background:var(--over); }
+  .dv-block { position:absolute; z-index:2; display:flex; flex-direction:column; justify-content:flex-start; gap:1px; text-align:left; border:none; border-left:4px solid var(--c); border-radius:8px; padding:5px 9px; overflow:hidden;
+    background:color-mix(in srgb, var(--c) 16%, var(--paper)); color:var(--ink); font:inherit; cursor:pointer; box-shadow:var(--shadow); transition:transform .12s, box-shadow .12s; }
+  .dv-block:hover { transform:translateY(-1px); box-shadow:var(--shadow-lift); }
+  .dv-block[data-task], .dv-block[data-otask], .dv-block[data-sess] { cursor:grab; user-select:none; -webkit-user-select:none; }
+  .dv-block.ev { background:var(--paper); border:1px solid var(--line-strong); border-left:4px solid var(--c); }
+  .dv-block.done { opacity:.55; } .dv-block.done .dv-b-name { text-decoration:line-through; }
+  .dv-b-name { font-weight:500; font-size:13px; line-height:1.25; overflow:hidden; text-overflow:ellipsis; }
+  .dv-b-time { font-family:var(--f-mono); font-size:10.5px; color:var(--ink-faded); white-space:nowrap; }
+  .dv-block.short { flex-direction:row; align-items:center; gap:8px; padding:2px 8px; }
+  .dv-block.short .dv-b-name { white-space:nowrap; }
+  @media (max-width:900px){
+    .dv-wrap { grid-template-columns:minmax(0,1fr); }
+    .dv-tray-card { position:static; max-height:none; }
+    .dv-tray-card:not(.tray-open) > .muted, .dv-tray-card:not(.tray-open) > .dv-tray { display:none; }
+    .dv-tray-card:not(.tray-open) { padding-top:14px; padding-bottom:14px; }
+    .dv-tray { flex-direction:row; flex-wrap:wrap; } .dv-tray .chip { width:auto; flex:0 1 200px; }
+    .dv-day { padding:14px 12px 18px; }
+    .dv-tl { padding-left:50px; } .dv-hour { left:-50px; } .dv-hour span { width:44px; }
+    .dv-wx-i { font-size:32px; } .dv-wx b, .dv-free b { font-size:24px; }
+  }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -641,6 +688,7 @@
     </div>
     <div class="tabs">
       <button class="tab active" id="tab-calendar">Week</button>
+      <button class="tab" id="tab-day">Day</button>
       <button class="tab" id="tab-month">Month</button>
       <button class="tab" id="tab-year">Year</button>
       <button class="tab" id="tab-events">Events</button>
@@ -649,6 +697,29 @@
       <button class="tab" id="tab-goals">Goals</button>
     </div>
   </div>
+
+  <section id="panel-day" hidden>
+    <div class="m-head">
+      <div class="m-nav">
+        <button class="nav-btn" id="d-prev" aria-label="Previous day">‹</button>
+        <button class="btn ghost btn-sm" id="d-today">Today</button>
+        <button class="nav-btn" id="d-next" aria-label="Next day">›</button>
+      </div>
+      <h2 class="m-title" id="d-title">—</h2>
+    </div>
+    <div class="dv-wrap">
+      <aside class="card dv-tray-card">
+        <button type="button" class="card-h tray-toggle" id="dv-tray-toggle" aria-expanded="false">Not on a day yet <span class="eyebrow" id="dv-tray-count"></span><span class="chev">▾</span></button>
+        <div class="muted" id="dv-tip" style="margin:2px 0 10px;"></div>
+        <div class="dv-tray" id="dv-tray" data-drop=""></div>
+      </aside>
+      <div class="card dv-day">
+        <div class="dv-head" id="dv-head"></div>
+        <div class="dv-any" id="dv-any"></div>
+        <div class="dv-tl" id="dv-tl"></div>
+      </div>
+    </div>
+  </section>
 
   <section id="panel-month" hidden>
     <div class="m-head">
@@ -970,7 +1041,7 @@ function render(){
   renderTimerBar();
   document.getElementById('week-label').textContent = fmt(viewWs)+' – '+fmt(viewWe());
   if(tab==='year') renderGuessCard();
-  if(tab==='month') renderMonth(); else if(tab==='calendar') { renderFree(); renderCalView(); } else if(tab==='routines') renderRoutines(); else if(tab==='goals') renderGoals(); else if(tab==='year') renderYear(); else if(tab==='events') renderEvents(); else renderTasks();
+  if(tab==='day') renderDay(); else if(tab==='month') renderMonth(); else if(tab==='calendar') { renderFree(); renderCalView(); } else if(tab==='routines') renderRoutines(); else if(tab==='goals') renderGoals(); else if(tab==='year') renderYear(); else if(tab==='events') renderEvents(); else renderTasks();
 }
 /* rows for whichever week the Week tab is showing */
 function viewRows(){
@@ -2275,6 +2346,7 @@ let drag=null, suppressClick=false;
 function clearZones(){ document.querySelectorAll('.drag-over').forEach(x=>x.classList.remove('drag-over')); }
 function endDrag(){
   if(!drag) return;
+  if(drag.tick) clearInterval(drag.tick);
   if(drag.ghost) drag.ghost.remove();
   if(drag.el) drag.el.classList.remove('dragging');
   document.body.classList.remove('is-dragging'); clearZones(); drag=null;
@@ -2295,7 +2367,11 @@ document.addEventListener('pointermove',e=>{
     drag.el.classList.add('dragging'); document.body.classList.add('is-dragging');
   }
   e.preventDefault();
-  drag.y=e.clientY;
+  drag.y=e.clientY; drag.cx=e.clientX;
+  // near the top or bottom edge, scroll the page so you can drag to anything (like a late time on the Day view)
+  const edge=70; drag.vy = e.clientY<edge ? -Math.ceil((edge-e.clientY)/4) : e.clientY>innerHeight-edge ? Math.ceil((e.clientY-(innerHeight-edge))/4) : 0;
+  if(drag.vy && !drag.tick) drag.tick=setInterval(()=>{ if(!drag||!drag.vy) return; scrollBy(0,drag.vy);
+    const u=document.elementFromPoint(drag.cx,drag.y), zz=u&&u.closest('[data-drop]'); if(zz!==drag.zone){ clearZones(); if(zz) zz.classList.add('drag-over'); drag.zone=zz; } },16);
   drag.ghost.style.transform=`translate(${e.clientX-drag.dx}px, ${e.clientY-drag.dy}px) rotate(-1.5deg)`;
   const under=document.elementFromPoint(e.clientX,e.clientY);
   const z=under&&under.closest('[data-drop]');
@@ -2305,13 +2381,132 @@ document.addEventListener('pointerup',()=>{
   if(!drag) return;
   if(!drag.on){ drag=null; return; }
   const id=drag.id, occ=drag.occ, sess=drag.sess, swk=drag.swk, key=drag.key, py=drag.y, z=drag.zone;
-  const newOrder = z && z.dataset.drop && key ? dropOrder(z, key, py) : null;
+  const dv = z && z.dataset.dayview, topY = py - drag.dy;
+  const newOrder = z && z.dataset.drop && key && !dv ? dropOrder(z, key, py) : null;
   suppressClick=true; setTimeout(()=>suppressClick=false,0);
   endDrag();
   if(z && sess){ const d=z.dataset.drop||null; if(!d || mondayOf(d)===swk){ updSession(swk,sess,{day:d}); toast(d?'Moved to '+dow(d):'Back to “Not on a day yet”'); } }
   else if(z){ if(occ!=null){ const o=monthReg[+occ]; if(o) moveOther(o, z.dataset.drop||null); } else moveTask(id, z.dataset.drop||null); }
   if(newOrder){ const d=z.dataset.drop; if(!sess || mondayOf(d)===swk) saveDayOrder(d,newOrder); }
+  if(dv==='tl' && key){ const tm=dvDropTime(z, topY); setDayTime(z.dataset.drop, key, tm); toast('Set for '+timeLabel(tm)); }
+  if(dv==='any' && key){ setDayTime(z.dataset.drop, key, null); }
 });
+/* ---------- Day view: one day as a timeline you can drop tasks onto ----------
+   Times you give tasks are kept per day in days/d<YYYY-MM-DD> = {times:{rowKey:'HH:MM'}}.
+   Events keep their own time. Anything without a time sits in "Anytime today". */
+let dayCursor=todayISO(), daysAll={}, dvTrayOpen=false;
+const DV_H=60;   // pixels per hour
+function dayTimes(d){ return ((daysAll['d'+d]||{}).times)||{}; }
+function setDayTime(d, key, t){
+  const cur=daysAll['d'+d]||{}, times={...(cur.times||{})};
+  if(t) times[key]=t; else delete times[key];
+  const doc={...cur, times}; daysAll['d'+d]=doc; render();
+  if(db) write('days/d'+d,()=>db.doc('days/d'+d).set(doc));
+}
+const toMin=t=>{ const [h,m]=t.split(':').map(Number); return h*60+m; };
+const fromMin=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+function dvBounds(timed){
+  const [wh,wm]=(settings.wakeTime||'06:00').split(':').map(Number);
+  let a=Math.floor((wh*60+wm)/60)*60, b=Math.min(24*60, a+Math.ceil((settings.dayHours||16))*60);
+  timed.forEach(x=>{ a=Math.min(a,Math.floor(x.s/60)*60); b=Math.max(b,Math.min(24*60,Math.ceil((x.s+x.dur)/60)*60)); });
+  return [a,b];
+}
+function dvAttrs(r){   // the same handles the Week view's chips carry, so dragging and drop targets work the same way
+  const key=rowKey(r);
+  if(r.eventDay||r.src==='event') return `data-event="${esc(r.id)}" data-eday="${r.day}" data-key="${esc(key)}"`;
+  if(r.sid) return `data-sess="${esc(r.sid)}" data-swk="${r.wk}" data-key="${esc(key)}"`;
+  if(viewWs===ws) return `data-task="${esc(r.id)}" data-key="${esc(key)}"`;
+  return `data-otask="${monthReg.push(r)-1}" data-key="${esc(key)}"`;
+}
+let dvReg=[];
+function renderDay(){
+  const d=dayCursor, t=todayISO(); viewWs=mondayOf(d); monthReg=[]; dvReg=[];
+  const here=viewWs===ws, rows=viewRows(), i=(fromISO(d).getDay()+6)%7;
+  document.getElementById('d-title').textContent=fromISO(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(d===t?' · Today':'');
+  // tray: that week's tasks without a day
+  const tray=rows.filter(r=>!r.done && !r.day);
+  document.getElementById('dv-tray-count').textContent=tray.length?'· '+tray.length:'';
+  const trayEl=document.getElementById('dv-tray'); trayEl.dataset.drop='';
+  const tc=document.querySelector('.dv-tray-card'); tc.classList.toggle('tray-open',dvTrayOpen); document.getElementById('dv-tray-toggle').setAttribute('aria-expanded',dvTrayOpen);
+  trayEl.innerHTML=!loaded?'<div class="empty">Loading…</div>':tray.length?tray.map(r=>{ const j=dvReg.push(r)-1; return (here?taskChip(r):otherChip(r)).replace('<button ',`<button data-dvplace="${j}" `); }).join(''):'<div class="empty">Nothing waiting for a day this week.</div>';
+  // the day
+  const list=orderDay(d, rows.filter(r=>r.day===d)), times=dayTimes(d);
+  const timed=[], any=[];
+  list.forEach(r=>{ const ev=r.eventDay||r.src==='event', tm=ev?r.it.time:times[rowKey(r)];
+    if(tm) timed.push({r, s:toMin(tm), dur:Math.max(15, r.it.min || (ev?60:30))}); else any.push(r); });
+  timed.sort((x,y)=>x.s-y.s||y.dur-x.dur);
+  // side-by-side lanes for overlaps
+  let cluster=[], end=-1; const flush=()=>{ const n=Math.max(...cluster.map(c=>c.lane))+1; cluster.forEach(c=>c.n=n); cluster=[]; };
+  timed.forEach(x=>{ if(x.s>=end && cluster.length) flush(); const used=new Set(cluster.filter(c=>c.s+c.dur>x.s).map(c=>c.lane)); let l=0; while(used.has(l)) l++; x.lane=l; cluster.push(x); end=Math.max(end,x.s+x.dur); });
+  if(cluster.length) flush();
+  const [a,b]=dvBounds(timed);
+  const {work,rt}=routinesByDay(viewWs), cap=settings.hours*60/7;
+  const used=work[i]+rt[i]+list.reduce((s,r)=>s+(r.it.min||0),0), over=used>cap;
+  const w=wx[d], [wi,ww]=w?WX_KIND(w.c):['',''];
+  document.getElementById('dv-head').innerHTML=`
+    ${w?`<div class="dv-wx"><span class="dv-wx-i">${wi}</span><div><b>${w.hi}°</b> <span class="wx-lo">${w.lo}°</span><div class="muted">${ww}${w.p!=null&&(wxWet(w.c)||w.p>=40)?` · ${w.p}% chance of rain or snow`:''}</div></div></div>`:''}
+    <div class="dv-free ${over?'over':''}"><b>${over?h1(used-cap):h1(cap-used)} h</b> ${over?'over':'free'}<div class="muted">${[work[i]?`Work ${h1(work[i])} h`:'',rt[i]?`Routines ${minLabel(rt[i])}`:'',list.length?`${list.length} item${list.length>1?'s':''}`:''].filter(Boolean).join(' · ')||'Nothing planned yet'}</div></div>`;
+  const anyEl=document.getElementById('dv-any'); anyEl.dataset.drop=d; anyEl.dataset.dayview='any';
+  anyEl.innerHTML=`<div class="dv-label">Anytime today${any.length?' · '+any.length:''}</div><div class="dv-any-list">${any.length?any.map(r=>{ const j=dvReg.push(r)-1;
+      return (r.eventDay||r.src==='event'?eventChip(r,d):r.sid?sessChip(r):here?taskChip(r):otherChip(r)).replace('<button ',`<button data-dvitem="${j}" `); }).join(''):'<span class="muted">Drag something here to do it today without a set time.</span>'}</div>`;
+  const tl=document.getElementById('dv-tl'); tl.dataset.drop=d; tl.dataset.dayview='tl'; tl.dataset.start=a;
+  let h=`<div class="dv-grid" style="height:${(b-a)/60*DV_H}px">`;
+  for(let m=a;m<b;m+=60) h+=`<div class="dv-hour" style="top:${(m-a)/60*DV_H}px"><span>${timeLabel(fromMin(m)).replace(':00','')}</span></div>`;
+  if(d===t){ const n=new Date(), nm=n.getHours()*60+n.getMinutes(); if(nm>=a&&nm<=b) h+=`<div class="dv-now" style="top:${(nm-a)/60*DV_H}px"></div>`; }
+  timed.forEach(x=>{ const r=x.r, j=dvReg.push(r)-1, ev=r.eventDay||r.src==='event', hgt=Math.max(22,x.dur/60*DV_H-3);
+    const st=fromMin(x.s), en=fromMin(Math.min(24*60-1,x.s+x.dur));
+    h+=`<button class="dv-block ${ev?'ev':''} ${r.done?'done':''} ${hgt<40?'short':''}" ${dvAttrs(r)} data-dvitem="${j}" style="top:${((x.s-a)/60*DV_H+1).toFixed(1)}px;height:${hgt.toFixed(1)}px;left:calc(${(x.lane/x.n*100).toFixed(2)}% + 2px);width:calc(${(100/x.n).toFixed(2)}% - 4px);--c:${catColor(r.it.cat)}">
+      <span class="dv-b-name">${esc(r.it.name)}</span><span class="dv-b-time">${timeLabel(st)}–${timeLabel(en)}</span></button>`; });
+  tl.innerHTML=h+'</div>';
+  document.getElementById('dv-tip').textContent = isPhone() ? 'Tap a task to give it a time today.' : 'Drag a task onto a time, or tap it to choose one. Drag it to “Anytime today” to clear its time.';
+  if(!renderDay.scrolled && d===t){ renderDay.scrolled=true; const n=new Date(), nm=n.getHours()*60; setTimeout(()=>{ const y=tl.getBoundingClientRect().top+scrollY+Math.max(0,(nm-a)/60*DV_H-120); if(nm>a+120) window.scrollTo({top:y-160,behavior:'smooth'}); },60); }
+}
+function dvOpenDetails(r){
+  if(r.eventDay||r.src==='event') return eventModal(r.id, r.day);
+  if(r.sid) return sessionModal(r.wk||viewWs, r.sid);
+  if(viewWs===ws) return taskModal(r.id);
+  return monthItemModal(r);
+}
+/* tap a task: give it a time on this day (and put it on this day if it isn't yet) */
+function dvTimeModal(r, placing){
+  const d=dayCursor, key=rowKey(r), cur=placing?null:dayTimes(d)[key];
+  openModal(`<h3>${esc(r.it.name)}</h3>
+    <div class="muted" style="margin-bottom:14px;">${placing?'Put it on ':'On '}${fromISO(d).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}${r.it.min?' · '+minLabel(r.it.min):''}</div>
+    <div class="field"><label class="field-label" for="dv-time-h">Time (optional)</label>${timePicker('dv-time',cur||null)}</div>
+    <div class="m-actions">${placing?'':(cur?'<button class="btn ghost btn-sm" data-dvclear>Anytime today</button>':'')}<button class="btn ghost btn-sm" data-dvmore>Details</button><span class="spacer"></span>
+      <button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>${placing?'Add to this day':'Save'}</button></div>`, m=>{
+    m.querySelector('[data-x]').onclick=closeModal;
+    m.querySelector('[data-dvmore]').onclick=()=>{ closeModal(); dvOpenDetails(r); };
+    const cl=m.querySelector('[data-dvclear]'); if(cl) cl.onclick=()=>{ closeModal(); setDayTime(d,key,null); toast('Anytime today'); };
+    m.querySelector('[data-ok]').onclick=()=>{ const tm=readTime(m,'dv-time'); closeModal();
+      if(placing) dvPlace(r,d);
+      if(tm || !placing) setDayTime(d,key,tm);
+      toast(placing?('Added to '+dow(d)+(tm?' at '+timeLabel(tm):'')):(tm?'Set for '+timeLabel(tm):'Anytime today')); };
+  });
+}
+function dvPlace(r, d){
+  if(r.sid){ updSession(r.wk||viewWs, r.sid, {day:d}); return; }
+  if(viewWs===ws) moveTask(r.id, d); else moveOther(r, d);
+}
+document.getElementById('panel-day').addEventListener('click',e=>{
+  if(suppressClick) return;
+  if(e.target.closest('#dv-tray-toggle')){ if(isPhone()){ dvTrayOpen=!dvTrayOpen; renderDay(); } return; }
+  const p=e.target.closest('[data-dvplace]'); if(p){ e.stopPropagation(); e.preventDefault(); const r=dvReg[+p.dataset.dvplace]; if(r) dvTimeModal(r,true); return; }
+  const it=e.target.closest('[data-dvitem]'); if(it){ const r=dvReg[+it.dataset.dvitem]; if(!r) return;
+    if(r.eventDay||r.src==='event') return;          // events open their own popup
+    e.stopPropagation(); e.preventDefault(); dvTimeModal(r,false); }
+}, true);
+document.getElementById('d-prev').onclick=()=>{ dayCursor=addDays(dayCursor,-1); render(); };
+document.getElementById('d-next').onclick=()=>{ dayCursor=addDays(dayCursor,1); render(); };
+document.getElementById('d-today').onclick=()=>{ dayCursor=todayISO(); render(); };
+document.getElementById('tab-day').onclick=()=>{ if(mondayOf(dayCursor)!==viewWs) dayCursor = viewWs===ws ? todayISO() : viewWs; switchTab('day'); };
+/* where on the timeline a drop lands, to the quarter hour */
+function dvDropTime(z, topY){
+  const r=z.getBoundingClientRect(), a=Number(z.dataset.start)||0;
+  const m=a+Math.round(((topY-r.top)/DV_H*60)/15)*15;
+  return fromMin(Math.max(0,Math.min(24*60-15,m)));
+}
+
 document.addEventListener('pointercancel',endDrag);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') endDrag(); });
 document.addEventListener('click',e=>{
@@ -2438,8 +2633,8 @@ document.getElementById('tab-goals').onclick=()=>switchTab('goals');
 document.getElementById('tab-year').onclick=()=>switchTab('year');
 document.getElementById('tab-events').onclick=()=>switchTab('events');
 function switchTab(t){ tab=t;
-  for(const k of ['month','calendar','year','events','routines','tasks','goals']){ document.getElementById('tab-'+k).classList.toggle('active',t===k); document.getElementById('panel-'+k).hidden=t!==k; }
-  document.querySelector('.app').classList.toggle('wide', t==='calendar'||t==='month');
+  for(const k of ['month','calendar','day','year','events','routines','tasks','goals']){ document.getElementById('tab-'+k).classList.toggle('active',t===k); document.getElementById('panel-'+k).hidden=t!==k; }
+  document.querySelector('.app').classList.toggle('wide', t==='calendar'||t==='month'||t==='day');
   render(); }
 document.getElementById('r-add').onclick=()=>editModal(null,{freq:'Daily',type:'Recurring'});
 document.addEventListener('change',e=>{ const m=e.target.closest('[data-rmin]'); if(m) setRoutineMin(m.dataset.rmin,m.value); });
@@ -2482,6 +2677,7 @@ loadWeather();
   db.doc('settings/main').onSnapshot(s=>{ if(s.exists) settings={...DEFAULT_SETTINGS,...s.data()}; render(); });
   db.collection('quotes').onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); quotes=n; quotesLoaded=true; advanceQuoteOnce(); renderQuote(); if(tab==='year') renderQuoteList(); });
   db.doc('settings/quote').onSnapshot(s=>{ quoteState=s.exists?{...s.data()}:{i:-1}; advanceQuoteOnce(); renderQuote(); }, ()=>{ if(quoteState===null){ quoteState={i:-1}; advanceQuoteOnce(); } });
+  db.collection('days').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); daysAll=n; if(tab==='day') render(); });
   db.collection('weeks').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); weeksAll=n; if(tab==='month') renderMonth(); else if(tab==='calendar' && viewWs!==ws) render(); });
   db.doc('weeks/w'+ws).onSnapshot(s=>{ const d=s.exists?s.data():{}; weekDoc={added:Array.isArray(d.added)?[...d.added]:[], plan:(d.plan&&typeof d.plan==='object')?{...d.plan}:{}, sessions:(d.sessions&&typeof d.sessions==='object')?JSON.parse(JSON.stringify(d.sessions)):{}, order:(d.order&&typeof d.order==='object')?JSON.parse(JSON.stringify(d.order)):{}}; render(); });
 })();
