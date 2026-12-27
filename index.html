@@ -722,7 +722,8 @@
   .qa-row:hover { background:var(--bg); } .qa-row.on { background:var(--accent-soft); } .qa-row small { color:var(--ink-faded); white-space:nowrap; }
   .qs-row { padding:8px 0; border-bottom:1px solid var(--line); } .qs-row .q-pick { margin:0; } .qs-name { font-weight:500; } .qs-name small { margin-left:8px; color:var(--ink-faded); font-weight:400; font-size:12px; }
   @media (max-width:900px){
-    #cv-plan-card { order:1; margin-top:16px; } #cv-grid { order:0; } #panel-calendar > .m-head { order:-1; }
+    #cv-grid { order:0; } #panel-calendar > .m-head { order:-1; }
+    #cv-free-card { order:1 !important; margin-top:16px; } #cv-plan-card { order:2; } #cv-tray-card { order:3 !important; }
     .qp-row { grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
     .qp-row:last-child { border-bottom:none; }
     .qp-name small { display:none; } .qp-icon { width:30px; height:30px; font-size:16px; }
@@ -735,6 +736,7 @@
   .pc-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--line); }
   .pc-name { font-weight:500; min-width:180px; } .pc-name small { display:block; font-weight:400; font-size:12px; color:var(--ink-faded); }
   .pc-row .q-chips { margin-top:0; }
+  .pc-done { font-size:13px; color:var(--ink-soft); }
   .pl-card { padding:14px 18px; margin-bottom:10px; border-left:4px solid var(--qc); }
   .pl-head { display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; padding:0; font:inherit; color:var(--ink); text-align:left; cursor:pointer; }
   .pl-title { min-width:110px; } .pl-title b { font-family:var(--f-display); font-size:19px; font-weight:500; display:block; } .pl-title small { color:var(--ink-faded); font-size:12px; }
@@ -743,6 +745,41 @@
   .pl-tasks { margin-top:12px; border-top:1px solid var(--line); max-height:60vh; overflow-y:auto; }
   .t-picon { font-size:14px; font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif; letter-spacing:0; }
   @media (max-width:640px){ .pl-head { flex-wrap:wrap; } .pl-stats { margin-left:0; width:100%; gap:10px; order:3; } .pl-head .fold-chev { margin-left:auto; } }
+</style>
+<style>
+  /* Maintain planner */
+  .mp { margin-top:12px; border-top:1px solid var(--line); padding-top:12px; }
+  .mp-top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .mp-seg { margin:0; }
+  .mp-meter { flex:1 1 220px; } .mp-mnum { font-size:13px; margin-bottom:4px; } .mp-mnum b { font-family:var(--f-display); font-size:22px; font-weight:500; }
+  .mp-meter.over .mp-mnum b { color:var(--over); } .mp-meter.over .qp-plan { background:var(--over) !important; }
+  .mp-tip { margin:8px 0 12px; font-size:12.5px; }
+  .mp-zone-card { border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:var(--paper); overflow:hidden; }
+  .mp-zh { display:flex; align-items:baseline; gap:10px; width:100%; background:var(--bg); border:none; padding:11px 14px; font:inherit; color:var(--ink); text-align:left; cursor:pointer; }
+  .mp-zh b { font-family:var(--f-display); font-size:17px; font-weight:500; }
+  .mp-sub { border-top:1px solid var(--line); }
+  .mp-sh { display:flex; align-items:baseline; gap:8px; width:100%; background:none; border:none; padding:9px 14px 9px 24px; font:inherit; font-weight:500; color:var(--ink-soft); text-align:left; cursor:pointer; }
+  .mp-sh:hover, .mp-zh:hover { color:var(--accent-dark); }
+  .pl-head .fold-chev { color:var(--ink-faded); transition:transform .15s; transform:rotate(-90deg); } .pl-head[aria-expanded="true"] .fold-chev { transform:none; }
+  .mp-zh .fold-chev, .mp-sh .fold-chev { margin-left:auto; color:var(--ink-faded); transition:transform .15s; transform:rotate(-90deg); }
+  .mp-zh[aria-expanded="true"] .fold-chev, .mp-sh[aria-expanded="true"] .fold-chev { transform:none; }
+  .mp-row { display:flex; align-items:center; gap:10px; padding:8px 14px 8px 32px; border-top:1px dotted var(--line); }
+  .mp-row.on { background:color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+  .mp-main { flex:1; min-width:0; } .mp-name { font-weight:500; overflow-wrap:anywhere; } .mp-meta { font-size:12px; color:var(--ink-faded); }
+  .mp-meta .link-btn { font-size:12px; }
+  .mp-zone { background:none; border:1px solid var(--line); border-radius:6px; width:30px; height:30px; color:var(--ink-faded); cursor:pointer; flex-shrink:0; }
+  .mp-zone:hover { border-color:var(--accent); color:var(--accent-dark); }
+  .zl-zone { border:1px solid var(--line); border-radius:8px; padding:8px; margin-bottom:8px; }
+  .zl-row { display:flex; gap:6px; align-items:center; } .zl-row input { flex:1; } .zl-row.sub { margin:6px 0 0 18px; }
+  .zl-subs { margin-bottom:4px; }
+  @media (max-width:640px){ .mp-row { padding-left:16px; } .mp-sh { padding-left:16px; } }
+</style>
+<style>
+  /* Areas */
+  .a-pick { margin:-6px 0 14px; } .a-chip.on { background:var(--accent-soft); border-color:var(--accent); color:var(--ink); font-weight:500; }
+  .pa-group { margin-top:6px; } .pa-h { font-family:var(--f-mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); padding:12px 0 4px; border-bottom:1px solid var(--line); }
+  .pa-ctl { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:4px; } .pa-ctl .q-pick { margin:0; } .pa-ctl .q-chips { margin-top:0; }
+  .pc-area { margin-top:6px; display:block; }
 </style>
 <div class="app wide">
   <div class="header">
@@ -806,7 +843,6 @@
       </div>
       <h2 class="m-title" id="w-title">—</h2>
     </div>
-    <div class="card qp-card" id="cv-plan-card"></div>
     <div class="card" id="cv-free-card">
       <div class="free">
         <div>
@@ -818,6 +854,8 @@
       <div class="bar" id="bar" aria-hidden="true"></div>
       <div class="breakdown" id="breakdown"></div>
     </div>
+
+    <div class="card qp-card" id="cv-plan-card"></div>
 
     <div class="card" id="cv-tray-card">
       <button class="card-h tray-toggle" id="tray-toggle" type="button" aria-expanded="false">Not on a day yet <span class="eyebrow" id="cv-tray-count"></span><span class="chev">▾</span></button>
@@ -844,6 +882,12 @@
     <div class="card" id="guess-card"></div>
 
     <div class="metrics" id="year-metrics"></div>
+
+    <div class="card">
+      <div class="card-h">What the year builds</div>
+      <div class="muted" style="margin:2px 0 14px;">Hours per year toward each Area, across all pillars.</div>
+      <div id="year-areas"></div>
+    </div>
 
     <div class="card">
       <div class="card-h">Where the year goes</div>
@@ -918,7 +962,8 @@
   <section id="panel-goals" hidden>
     <div class="card">
       <div class="card-h">Life Pillars</div>
-      <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Tap a pillar to see its tasks and move any of them. Weekly hours are set on the Week tab’s Plan my week card.</div>
+      <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Inside each pillar, a task can also have an <b>Area</b> it builds toward, like Health or Income. Tap a pillar to see its tasks. Weekly hours are set on the Week tab’s Plan my week card.</div>
+      <div style="margin-top:8px;"><button class="link-btn" data-aedit>Edit areas</button></div>
     </div>
     <div class="card" id="p-convert" hidden></div>
     <div id="p-list"></div>
@@ -1300,6 +1345,13 @@ function renderYear(){
       <div class="bl-track"><div class="bl-fill" style="width:${r.h/max*100}%;background:${r.color}"></div></div>
       <div class="bl-val">${Math.round(r.h).toLocaleString()} h · ${(r.h/avail*100).toFixed(1)}%</div></div>`).join('')
     : '<div class="empty">Add tasks to see your year.</div>';
+  { const ah={}; let noA=0; for(const it of Object.values(items)){ const h=yearHoursFor(it,year); if(!h) continue; const a=aOf(it); if(a) ah[a]=(ah[a]||0)+h; else if(it.cat!=='Work') noA+=h; }
+    const ar=areaList().map(a=>({name:a.icon+' '+a.name,h:ah[a.k]||0})); ar.sort((x,y)=>(y.h-x.h)||x.name.localeCompare(y.name));
+    if(noA) ar.push({name:'No area yet',h:noA,none:true});
+    const amax=Math.max(1,...ar.map(r=>r.h));
+    document.getElementById('year-areas').innerHTML = !loaded ? '<div class="empty">Loading…</div>' : ar.map(r=>`<div class="bar-line"><div class="bl-name">${esc(r.name)}</div>
+      <div class="bl-track"><div class="bl-fill" style="width:${r.h/amax*100}%;background:${r.none?'var(--g-none)':'var(--accent)'}"></div></div>
+      <div class="bl-val">${Math.round(r.h).toLocaleString()} h</div></div>`).join(''); }
   const fill=(id,v)=>{ const el=document.getElementById(id); if(el && document.activeElement!==el) el.value=v; };
   fill('s-week',settings.hours); fill('s-day',dayH); fill('s-wake',settings.wakeTime||'05:30');
   renderYearProgress(); renderQuoteList();
@@ -1766,7 +1818,7 @@ function monthItemModal(o){
     <div class="muted" style="margin-bottom:14px;">${fromISO(o.day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} · ${esc(it.cat)} · ${esc(freqText(it))} · ${esc(gname)}</div>
     ${note?`<div class="muted" style="margin-bottom:12px;">${note}</div>`:''}
     ${canDone?timerBlock(id,null,o.done):''}
-    ${qChips(id)}
+    ${qChips(id)}${areaChips(id)}
     ${editable?`<div class="form-grid">
       <div class="field"><label class="field-label" for="mo-date">${isNext?'Due on':'Date'}</label><input id="mo-date" type="date" value="${o.day}"></div>
       <div class="field"><label class="field-label" for="mo-min">Minutes</label><input id="mo-min" type="number" min="0" step="5" value="${it.min??''}"></div>
@@ -1813,6 +1865,7 @@ function eventModal(id, day){
       <div class="field"><label class="field-label" for="ev-min">How long</label><select id="ev-min">${lengthOptions(it.min)}</select></div>
       <div class="field"><label class="field-label" for="ev-rep">Repeats</label><select id="ev-rep">${Object.entries(REPEAT_LABEL).map(([k,v])=>`<option value="${k}" ${k===rep?'selected':''}>${v}</option>`).join('')}</select></div>
       ${pillarField('ev-pillar', it, false)}
+      ${areaField('ev-area', it)}
     </div>
     ${day && day<=todayISO() ? `<div class="m-divider"></div><div class="done-row"><span class="muted" style="flex:1;">${(it.doneDates||[]).includes(day)?'Done on '+fmt(day)+'.':'Did it happen?'}</span><button class="btn ${(it.doneDates||[]).includes(day)?'ghost':'good'} btn-sm" data-evdone>${(it.doneDates||[]).includes(day)?'Undo done':'Mark done'}</button></div>` : ''}
     ${rep!=='none' && (it.skipDates||[]).some(d=>d>=ws) ? `<div class="m-divider"></div><div class="muted" style="margin-bottom:6px;">Cancelled dates</div><div class="day-pick">${(it.skipDates||[]).filter(d=>d>=ws).map(d=>`<button class="dp" data-unskip="${d}" title="Put this one back">${fmt(d)} · restore</button>`).join('')}</div>` : ''}
@@ -1834,7 +1887,7 @@ function eventModal(id, day){
       const name=v('#ev-name').trim(); if(!name){ m.querySelector('#ev-name').focus(); return; }
       const r=v('#ev-rep'), mv=v('#ev-min');
       const data={...it, name, date:v('#ev-date')||it.date, time:readTime(m,'ev-time'), min:mv===''?null:Number(mv), repeat:r,
-        freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r], cat:it.cat||QK[v('#ev-pillar')||'play'].name, quarter:v('#ev-pillar')||it.quarter||null, event:true, due:null};
+        freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r], cat:it.cat||QK[v('#ev-pillar')||'play'].name, quarter:v('#ev-pillar')||it.quarter||null, area:v('#ev-area')||'', event:true, due:null};
       closeModal(); saveItem(id,data).then(()=>toast('Saved'));
     };
   });
@@ -1874,7 +1927,7 @@ function sessionModal(wk, sid){
   openModal(`<h3>${esc(it.name)}</h3>
     <div class="muted" style="margin-bottom:14px;">${esc(it.cat)} · whenever · week of ${fmt(wk)}${it.lastDone?' · last done '+fmt(it.lastDone):''}</div>
     ${timerBlock(s.id,{wk,sid},s.done)}
-    ${qChips(s.id)}
+    ${qChips(s.id)}${areaChips(s.id)}
     <div class="form-grid">
       <div class="field"><label class="field-label" for="ss-day">Day</label><select id="ss-day"><option value="">Not on a day yet</option>${days.map((d,i)=>`<option value="${d}" ${d===s.day?'selected':''}>${DAYN[i]} · ${fmt(d)}</option>`).join('')}</select></div>
       <div class="field"><label class="field-label" for="ss-min">How long</label><select id="ss-min">${lengthOptions(it.min)}</select></div>
@@ -1947,6 +2000,7 @@ function addEventModal(day, pre){
         <div class="field"><label class="field-label" for="ae-min">How long</label><select id="ae-min">${lengthOptions(pre.min||null)}</select></div>
         <div class="field"><label class="field-label" for="ae-rep">Repeats</label><select id="ae-rep">${Object.entries(REPEAT_LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
         ${pillarField('ae-pillar', null, true)}
+        ${areaField('ae-area', null)}
       </div>
       <div class="e-err" id="ae-err" hidden></div>
       <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Add event</button></div>
@@ -1958,6 +2012,7 @@ function addEventModal(day, pre){
         <div class="field"><label class="field-label" for="nt-min">How long</label><select id="nt-min">${lengthOptions(null)}</select></div>
         <div class="field"><label class="field-label" for="nt-freq">How often</label><select id="nt-freq">${['Once','Weekly','Every 2 Weeks','Monthly','Quarterly','Semi-Annual','Annual','Ad Hoc'].map(f=>`<option value="${f}">${f==='Ad Hoc'?'Whenever':f}</option>`).join('')}</select></div>
         ${pillarField('nt-pillar', null, true)}
+        ${areaField('nt-area', null)}
       </div>
       <div class="e-err" id="nt-err" hidden></div>
       <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ntok>Add task</button></div>
@@ -1977,7 +2032,7 @@ function addEventModal(day, pre){
       const pillar=m.querySelector('#ae-pillar').value; if(!pillar) return fail('Choose a Life Pillar.','#ae-pillar'); const cat=QK[pillar].name;
       const mv=m.querySelector('#ae-min').value;
       const r=m.querySelector('#ae-rep').value;
-      const data={name,cat,event:true,repeat:r,time:readTime(m,'ae-time'),freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r],type:'One-Time',min:mv===''?null:Number(mv),days:'',date,due:null,lastDone:null,quarter:pillar};
+      const data={name,cat,event:true,repeat:r,time:readTime(m,'ae-time'),freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r],type:'One-Time',min:mv===''?null:Number(mv),days:'',date,due:null,lastDone:null,quarter:pillar,area:m.querySelector('#ae-area').value||''};
       let nid=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,44)||'event'; nid+='-'+date.replace(/-/g,'');
       if(items[nid]) nid+='-'+Math.random().toString(36).slice(2,5);
       closeModal(); saveItem(nid,data).then(()=>toast('Added to '+fmt(date)));
@@ -2000,7 +2055,7 @@ function addEventModal(day, pre){
       const pillar=m.querySelector('#nt-pillar').value; if(!pillar) return fail('Choose a Life Pillar.','#nt-pillar'); const cat=QK[pillar].name;
       const freq=m.querySelector('#nt-freq').value, mv=m.querySelector('#nt-min').value;
       const data={name,cat,freq,type:freq==='Once'?'One-Time':'Recurring',min:mv===''?null:Number(mv),days:'',date:null,
-        due:INTERVAL[freq]?date:null,lastDone:null,quarter:pillar};
+        due:INTERVAL[freq]?date:null,lastDone:null,quarter:pillar,area:m.querySelector('#nt-area').value||''};
       let nid=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'task';
       if(items[nid]) nid+='-'+Math.random().toString(36).slice(2,5);
       closeModal(); saveItem(nid,data); setPlanIn(mondayOf(date), nid, date); toast('Added to '+fmt(date));
@@ -2264,11 +2319,11 @@ function quarterTotals(){
 function renderPlanCard(){
   const el=document.getElementById('cv-plan-card'); if(!el) return;
   const T=quarterTotals(), plan=planFor(viewWs), here=viewWs===ws, past=viewWe()<todayISO();
-  const anchorsSet=Object.keys(plan.anchors||{}).filter(q=>items[plan.anchors[q]]).length;
+  const anchorsSet=Object.keys(plan.anchors||{}).filter(q=>q!=='maintain'&&items[plan.anchors[q]]).length;
   const guessed=Object.values(items).filter(it=>!it.archived&&qIsGuess(it)).length;
   const short=QUARTERS.filter(q=>{ const a=(qSettings.allow[q.k]||0)*60; return q.k!=='maintain' && a && ((past?T[q.k].done:T[q.k].plan)-T[q.k].work) < a*0.6; });
   const capHit=(qSettings.allow.maintain||0)*60 && (T.maintain.plan-T.maintain.work)>(qSettings.allow.maintain||0)*60;
-  el.innerHTML=`<div class="qp-head"><div class="card-h">${past?'How the week went':'Plan my week'} <span class="eyebrow">${anchorsSet} of 5 anchors</span></div>
+  el.innerHTML=`<div class="qp-head"><div class="card-h">${past?'How the week went':'Plan my week'} <span class="eyebrow">${anchorsSet} of 4 anchors</span></div>
       <button class="link-btn" data-qallow>Set hours</button></div>
     <div class="muted" style="margin:2px 0 12px;">${past?'What each Life Pillar got, against the hours you wanted.':'Hours planned in each Life Pillar against what you want, and one anchor for each: the thing that makes the week count there.'}</div>
     <div class="qp-rows">${QUARTERS.map(q=>{ const t=T[q.k], allow=(qSettings.allow[q.k]||0)*60+t.work, max=Math.max(allow,t.plan,1)*1.08;
@@ -2277,7 +2332,7 @@ function renderPlanCard(){
         <div class="qp-name"><span class="qp-icon">${q.icon}</span><div><b>${q.name}</b><small>${t.work?`incl. ${h1(t.work)} h work`:q.tip}</small></div></div>
         <div class="qp-bar" title="${h1(t.done)} h done · ${h1(t.plan)} h planned · want ${h1(allow)} h${t.work?` (incl. ${h1(t.work)} h work)`:''}"><span class="qp-plan" style="width:${(t.plan/max*100).toFixed(1)}%"></span><span class="qp-done" style="width:${(t.done/max*100).toFixed(1)}%"></span>${allow?`<span class="qp-goal" style="left:${(allow/max*100).toFixed(1)}%"></span>`:''}</div>
         <div class="qp-num ${q.k==='maintain'?(allow&&t.plan>allow?'low':''):(allow&&(t.plan-t.work)<(allow-t.work)*0.6?'low':'')}">${h1(t.plan)}<small> / ${h1(allow)} h</small></div>
-        <button class="qp-anchor ${a?'set':''}" data-qanchor="${q.k}">${a?`★ ${esc(a.name)}`:(past?'No anchor':'+ Anchor')}</button>
+        ${q.k==='maintain'?`<button class="qp-anchor set" data-openplanner>Plan Maintain →</button>`:`<button class="qp-anchor ${a?'set':''}" data-qanchor="${q.k}">${a?`★ ${esc(a.name)}`:(past?'No anchor':'+ Anchor')}</button>`}
       </div>`; }).join('')}</div>
     <div class="qp-foot">${capHit?`<span class="qp-warn">🧹 Maintain is over its cap. Push a chore to next week.</span>`:''}${short.length?`<span class="qp-warn">${past?'Got shortchanged':'Running light'}: ${short.map(q=>q.icon+' '+q.name).join(', ')}</span>`:(capHit?'':'<span class="qp-ok">Every pillar is getting its time.</span>')}
       ${guessed?`<button class="link-btn" data-qsort>${guessed} task${guessed>1?'s':''} still guessed · sort them</button>`:''}</div>`;
@@ -2319,8 +2374,166 @@ function sortModal(){
     <div class="m-actions"><span class="spacer"></span><button class="btn" data-x>Done</button></div>`, m=>{ m.querySelector('[data-x]').onclick=()=>{ closeModal(); render(); }; });
 }
 
+/* ---------- Areas: what a task builds toward, inside its Life Pillar ----------
+   item.area = an area key (optional).  settings/areas = {list:[{k,name,icon}]} */
+const AREA_DEFAULT=[
+  {k:'job',    name:'Job satisfaction',  icon:'💼'},
+  {k:'income', name:'Income & wealth',   icon:'💰'},
+  {k:'fella',  name:'My Fella',          icon:'❤️'},
+  {k:'health', name:'Health',            icon:'💪'},
+  {k:'skills', name:'Skill set',         icon:'🎨'},
+  {k:'people', name:'Be good to people', icon:'🤲'},
+  {k:'mind',   name:'Steady mind',       icon:'🧘'}];
+let areasDoc=null;
+function areaList(){ return (areasDoc && Array.isArray(areasDoc.list) && areasDoc.list.length) ? areasDoc.list : AREA_DEFAULT; }
+function areaBy(k){ return areaList().find(a=>a.k===k)||null; }
+function aOf(it){ if(!it) return null; if(it.area && areaBy(it.area)) return it.area; const g=it.goal && ((qSettings.goalAreaMap||{})[it.goal]); return g && areaBy(g) ? g : null; }
+function areaField(id, it){
+  const cur=it?aOf(it):null;
+  return `<div class="field wide"><label class="field-label" for="${id}">Area it builds toward (optional)</label><select id="${id}"><option value="">None</option>${areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===cur?'selected':''}>${a.icon} ${esc(a.name)}</option>`).join('')}</select></div>`;
+}
+function areaChips(id){
+  const it=items[id]; if(!it) return ''; const cur=aOf(it);
+  return `<div class="a-pick"><div class="field-label">Area</div><div class="q-chips">${areaList().map(a=>`<button type="button" class="q-chip a-chip ${a.k===cur?'on':''}" data-aset="${esc(a.k)}" data-aid="${esc(id)}">${a.icon} ${esc(a.name)}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-aset]'); if(!b) return; e.stopPropagation();
+  const id=b.dataset.aid, it=items[id]; if(!it) return; const k=b.dataset.aset, off=aOf(it)===k;
+  saveItem(id,{...it, area: off?'':k}); b.parentNode.querySelectorAll('.a-chip').forEach(x=>x.classList.toggle('on',!off&&x===b));
+  toast(off?it.name+': no area':it.name+' → '+areaBy(k).name); }, true);
+function areasModal(){
+  let list=JSON.parse(JSON.stringify(areaList()));
+  const draw=m=>{ m.querySelector('#al').innerHTML=list.map((a,i)=>`<div class="zl-row" style="margin-bottom:6px;"><input value="${esc(a.icon)}" data-ai="${i}" style="width:56px;flex:0 0 56px;text-align:center" aria-label="Icon"><input value="${esc(a.name)}" data-an="${i}" aria-label="Area name"><button class="icon-btn" data-adel="${i}" aria-label="Remove ${esc(a.name)}">✕</button></div>`).join(''); };
+  openModal(`<h3>Areas</h3><div class="muted" style="margin-bottom:10px;">The parts of your life your tasks build toward. A task can have one, in any pillar.</div>
+    <div id="al"></div><button class="link-btn" data-aadd>+ Add an area</button>
+    <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Save</button></div>`, m=>{
+    draw(m);
+    m.addEventListener('input',e=>{ const t=e.target; if(t.dataset.an!=null) list[+t.dataset.an].name=t.value; if(t.dataset.ai!=null) list[+t.dataset.ai].icon=t.value; });
+    m.addEventListener('click',e=>{ const t=e.target; if(t.dataset.adel!=null){ list.splice(+t.dataset.adel,1); draw(m); } if(t.hasAttribute('data-aadd')){ list.push({k:'a'+Date.now().toString(36),name:'New area',icon:'⭐'}); draw(m); } });
+    m.querySelector('[data-x]').onclick=closeModal;
+    m.querySelector('[data-ok]').onclick=()=>{ list=list.filter(a=>a.name.trim()).map(a=>({...a,name:a.name.trim(),icon:(a.icon||'⭐').trim()})); areasDoc={list}; closeModal(); render();
+      if(db) write('settings/areas',()=>db.doc('settings/areas').set(areasDoc)); toast('Areas saved'); };
+  });
+}
+document.addEventListener('click',e=>{ if(e.target.closest('[data-aedit]')) areasModal(); });
+
+/* ---------- Maintain planner: every Maintain task by zone, and you pick what goes in a week ----------
+   item.zone = 'House' | 'House/Kitchen' | 'Yard' | ...      (blank = a guess from the task's name)
+   settings/zones = {list:[{name:'House', subs:['Kitchen',...]}, {name:'Yard', subs:[]}]}  */
+let zonesDoc=null, planWk='this', zoneOpen=new Set(), zoneClosed=new Set();
+const Z_YARD=/^(outside|yard|lawn|garden|patio|deck)$/i;
+function zoneGuess(it){
+  const m=/^\s*([^-–:]{2,30}?)\s*[-–:]\s+\S/.exec(it.name||'');
+  if(m){ const pre=m[1].trim(); if(Z_YARD.test(pre)) return 'Yard'; if(/^car$/i.test(pre)) return 'Car'; return 'House/'+pre.replace(/\b\w/g,c=>c.toUpperCase()); }
+  if(/\bcar\b/i.test(it.name||'')) return 'Car';
+  if(it.cat==='Yard' || /\b(lawn|grass|mow|yard|weeds?|hedge|bushes|shrubs|pinecones|leaves|gutters)\b/i.test(it.name||'')) return 'Yard';
+  return 'House';
+}
+function zoneOf(it){ return it.zone || zoneGuess(it); }
+function zoneList(){
+  if(zonesDoc && Array.isArray(zonesDoc.list)) return zonesDoc.list;
+  // first time: build the zones from the tasks you already have
+  const m=new Map([['House',new Set()],['Yard',new Set()]]);
+  Object.values(items).forEach(it=>{ if(it.archived||qOf(it)!=='maintain'||kind(it)==='routine'||it.event||it.cat==='Work') return; const [z,sub]=zoneOf(it).split('/'); if(!m.has(z)) m.set(z,new Set()); if(sub) m.get(z).add(sub); });
+  return [...m].map(([name,subs])=>({name, subs:[...subs].sort()}));
+}
+function saveZones(list){ zonesDoc={list}; render(); if(db) write('settings/zones',()=>db.doc('settings/zones').set(zonesDoc)); }
+function mTasks(){ return Object.entries(items).filter(([id,it])=>!it.archived && !it.event && kind(it)!=='routine' && kind(it)!=='dated' && it.cat!=='Work' && qOf(it)==='maintain'); }
+function inThat(id, wk){ return inWeek(id, wk); }
+function takeOut(id, wk){
+  const it=items[id]; if(!it) return; const k=kind(it);
+  if(k==='recurring'){ saveItem(id,{...it, due:addDays(wk,7)}); toast(it.name+' moved to the next week'); return; }
+  if(isRepeatable(it)){ const w='w'+wk, doc=cloneWeek(weekDocFor(w)); Object.entries(doc.sessions).forEach(([sid,x])=>{ if(x.id===id && !x.done) delete doc.sessions[sid]; }); saveWeekId(w,doc); }
+  else removeFromWeek(wk,id);
+  toast(it.name+' taken out of that week');
+}
+function plannerHTML(){
+  const wk = planWk==='next' ? addDays(ws,7) : ws, list=mTasks(), zl=zoneList();
+  const chosen=list.filter(([id])=>inThat(id,wk)), mins=chosen.reduce((s,[,it])=>s+(it.min||0),0), cap=(qSettings.allow.maintain||0)*60, over=cap&&mins>cap;
+  const byZone={}; list.forEach(x=>{ const [z,sub]=zoneOf(x[1]).split('/'); ((byZone[z]=byZone[z]||{})[sub||'']=byZone[z][sub||'']||[]).push(x); });
+  const known=new Set(zl.map(z=>z.name)); const zones=[...zl, ...Object.keys(byZone).filter(z=>!known.has(z)).map(name=>({name,subs:[]}))];
+  const row=([id,it])=>{ const on=inThat(id,wk), proj=it.type==='One-Time' && (it.min||0)>=120;
+    const sub=zoneOf(it).split('/')[1], short=sub ? (it.name||'').replace(new RegExp('^\\s*'+sub.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*','i'),'') : it.name;
+    return `<div class="mp-row ${on?'on':''}"><div class="mp-main"><div class="mp-name">${esc(short||it.name)}</div>
+      <div class="mp-meta">${it.min?minLabel(it.min):'no time set'} · ${esc(it.freq==='Ad Hoc'?'whenever':it.freq||'')}${proj?` · <button class="link-btn" data-tobuild="${esc(id)}">a project? move to 🧱 Build</button>`:''}</div></div>
+      <button class="mp-zone" data-zmove="${esc(id)}" title="Change zone">⌂</button>
+      <button class="wk-btn ${on?'on':''}" data-mpick="${esc(id)}">${on?'✓ In':'+ Add'}</button></div>`; };
+  const section=(z)=>{ const subs=byZone[z.name]||{}, all=Object.values(subs).flat(), n=all.length, inN=all.filter(([id])=>inThat(id,wk)), open=!zoneClosed.has(z.name);
+    const subNames=[...new Set([...(z.subs||[]), ...Object.keys(subs).filter(Boolean)])];
+    return `<div class="mp-zone-card ${open?'open':''}">
+      <button class="mp-zh" data-zopen="${esc(z.name)}" aria-expanded="${open}"><b>${esc(z.name)}</b><span class="eyebrow">${n} task${n===1?'':'s'}${inN.length?` · ${inN.length} picked · ${h1(inN.reduce((s,[,it])=>s+(it.min||0),0))} h`:''}</span><span class="fold-chev">▾</span></button>
+      ${open?`${(subs['']||[]).sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(row).join('')}
+        ${subNames.map(sn=>{ const L=(subs[sn]||[]).sort((a,b)=>a[1].name.localeCompare(b[1].name)), k2=z.name+'/'+sn, o2=zoneOpen.has(k2), pk=L.filter(([id])=>inThat(id,wk));
+          return `<div class="mp-sub"><button class="mp-sh" data-zopen="${esc(k2)}" aria-expanded="${o2}">${esc(sn)} <span class="eyebrow">${L.length}${pk.length?` · ${pk.length} picked`:''}</span><span class="fold-chev">▾</span></button>${o2?(L.length?L.map(row).join(''):'<div class="empty">Nothing here yet.</div>'):''}</div>`; }).join('')}
+        ${!n?'<div class="empty">No tasks in this zone yet.</div>':''}`:''}
+    </div>`; };
+  return `<div class="mp">
+    <div class="mp-top">
+      <div class="seg mp-seg"><button class="seg-b ${planWk==='this'?'on':''}" data-pwk="this">This week</button><button class="seg-b ${planWk==='next'?'on':''}" data-pwk="next">Next week</button></div>
+      <div class="mp-meter ${over?'over':''}"><div class="mp-mnum"><b>${h1(mins)}</b> of ${h1(cap)} h picked <span class="muted">· week of ${fmt(wk)}</span></div>
+        <div class="qp-bar" style="--qc:var(--c-Other)"><span class="qp-plan" style="width:${cap?Math.min(100,mins/cap*100):0}%"></span></div></div>
+      <button class="link-btn" data-zedit>Edit zones</button>
+    </div>
+    <div class="muted mp-tip">Pick what you’d like to get to. Picked tasks wait in that week’s “Not on a day yet” for you to give them a day. Repeating tasks still come around on their own; tap ✓ In to move one to the following week.</div>
+    ${zones.map(section).join('')}
+  </div>`;
+}
+document.addEventListener('click',e=>{
+  const pk=e.target.closest('[data-mpick]'); if(pk){ e.stopPropagation(); const id=pk.dataset.mpick, wk=planWk==='next'?addDays(ws,7):ws;
+    if(inThat(id,wk)) takeOut(id,wk); else putInWeek(id,wk); return; }
+  const pw=e.target.closest('[data-pwk]'); if(pw){ planWk=pw.dataset.pwk; render(); return; }
+  const zo=e.target.closest('[data-zopen]'); if(zo){ const k=zo.dataset.zopen, S=k.includes('/')?zoneOpen:zoneClosed; S.has(k)?S.delete(k):S.add(k); render(); return; }
+  const tb=e.target.closest('[data-tobuild]'); if(tb){ const id=tb.dataset.tobuild; saveItem(id,{...items[id],quarter:'build'}); toast(items[id].name+' → 🧱 Build'); return; }
+  const zm=e.target.closest('[data-zmove]'); if(zm){ zoneMoveModal(zm.dataset.zmove); return; }
+  if(e.target.closest('[data-zedit]')) zonesModal();
+  const mp=e.target.closest('[data-openplanner]'); if(mp){ openPillars.add('maintain'); switchTab('goals'); }
+});
+function zoneOptions(sel){ return zoneList().map(z=>[`<option value="${esc(z.name)}" ${sel===z.name?'selected':''}>${esc(z.name)}</option>`, ...(z.subs||[]).map(sn=>`<option value="${esc(z.name+'/'+sn)}" ${sel===z.name+'/'+sn?'selected':''}>${esc(z.name)} › ${esc(sn)}</option>`)].join('')).join(''); }
+function zoneMoveModal(id){
+  const it=items[id];
+  openModal(`<h3>${esc(it.name)}</h3><div class="field" style="margin-top:8px;"><label class="field-label" for="zm-sel">Zone</label><select id="zm-sel">${zoneOptions(zoneOf(it))}</select></div>
+    <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Move</button></div>`, m=>{
+    m.querySelector('[data-x]').onclick=closeModal;
+    m.querySelector('[data-ok]').onclick=()=>{ const z=m.querySelector('#zm-sel').value; closeModal(); saveItem(id,{...items[id],zone:z}); toast('Moved to '+z.replace('/',' › ')); };
+  });
+}
+function zonesModal(){
+  let list=JSON.parse(JSON.stringify(zoneList()));
+  const draw=m=>{ m.querySelector('#zl').innerHTML=list.map((z,i)=>`<div class="zl-zone"><div class="zl-row"><input value="${esc(z.name)}" data-zn="${i}" aria-label="Zone name"><button class="icon-btn" data-zdel="${i}" aria-label="Remove ${esc(z.name)}">✕</button></div>
+      <div class="zl-subs">${(z.subs||[]).map((sn,j)=>`<div class="zl-row sub"><input value="${esc(sn)}" data-zs="${i}" data-j="${j}" aria-label="Sub-zone name"><button class="icon-btn" data-sdel="${i}" data-j="${j}" aria-label="Remove ${esc(sn)}">✕</button></div>`).join('')}
+      <button class="link-btn" data-sadd="${i}">+ Add a sub-zone</button></div></div>`).join(''); };
+  openModal(`<h3>Zones</h3><div class="muted" style="margin-bottom:10px;">Zones group your Maintain tasks, like House and Yard. Sub-zones split a zone up, like the rooms of your house. Renaming one moves its tasks with it.</div>
+    <div id="zl"></div><button class="link-btn" data-zadd style="margin-top:8px;">+ Add a zone</button>
+    <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Save</button></div>`, m=>{
+    const orig=JSON.parse(JSON.stringify(list)); draw(m);
+    m.addEventListener('input',e=>{ const a=e.target; if(a.dataset.zn!=null) list[+a.dataset.zn].name=a.value; if(a.dataset.zs!=null) list[+a.dataset.zs].subs[+a.dataset.j]=a.value; });
+    m.addEventListener('click',e=>{ const t=e.target;
+      if(t.dataset.zdel!=null){ list.splice(+t.dataset.zdel,1); draw(m); }
+      if(t.dataset.sdel!=null){ list[+t.dataset.sdel].subs.splice(+t.dataset.j,1); draw(m); }
+      if(t.dataset.sadd!=null){ list[+t.dataset.sadd].subs.push('New room'); draw(m); }
+      if(t.hasAttribute('data-zadd')){ list.push({name:'New zone',subs:[]}); draw(m); } });
+    m.querySelector('[data-x]').onclick=closeModal;
+    m.querySelector('[data-ok]').onclick=()=>{ list=list.filter(z=>z.name.trim()).map(z=>({name:z.name.trim(), subs:(z.subs||[]).map(x=>x.trim()).filter(Boolean)}));
+      // renames carry their tasks along (matched by position)
+      const moves={}; orig.forEach((z,i)=>{ const n=list[i]; if(n && n.name!==z.name) moves[z.name]=n.name; (z.subs||[]).forEach((sn,j)=>{ if(n && n.subs[j] && (n.subs[j]!==sn || n.name!==z.name)) moves[z.name+'/'+sn]=n.name+'/'+n.subs[j]; }); });
+      closeModal(); saveZones(list);
+      if(Object.keys(moves).length) mTasks().forEach(([id,it])=>{ const z=zoneOf(it); const nz=moves[z] || (moves[z.split('/')[0]] ? moves[z.split('/')[0]]+(z.includes('/')?'/'+z.split('/')[1]:'') : null); if(nz) saveItem(id,{...it,zone:nz}); });
+      toast('Zones saved'); };
+  });
+}
+
 /* ---------- Pillars tab ---------- */
-const openPillars=new Set();
+function pillarByArea(list){
+  const by={}; list.forEach(x=>{ const a=aOf(x[1])||''; (by[a]=by[a]||[]).push(x); });
+  const order=[...areaList().map(a=>a.k),''];
+  return order.filter(k=>by[k]).map(k=>{ const A=areaBy(k);
+    return `<div class="pa-group"><div class="pa-h">${A?A.icon+' '+esc(A.name):'No area yet'} <span class="eyebrow">${by[k].length}</span></div>`+
+      by[k].map(([id,it])=>`<div class="qs-row"><div class="qs-name">${esc(it.name)}<small>${esc(it.freq||'')}${it.min?' · '+minLabel(it.min):''}${qIsGuess(it)?' · pillar guessed':''}</small></div>
+        <div class="pa-ctl">${qChips(id).replace(/<div class="field-label">[\s\S]*?<\/div>/,'')}<select class="r-pillar" data-aselect="${esc(id)}" aria-label="Area for ${esc(it.name)}"><option value="">No area</option>${areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===aOf(it)?'selected':''}>${a.icon} ${esc(a.name)}</option>`).join('')}</select></div></div>`).join('')+'</div>'; }).join('');
+}
+document.addEventListener('change',e=>{ const g=e.target.closest('[data-garea]'); if(!g) return; const gm={...(qSettings.goalAreaMap||{})}; if(g.value) gm[g.dataset.garea]=g.value; else delete gm[g.dataset.garea];
+  qSettings={...qSettings, goalAreaMap:gm}; render(); if(db) write('settings/quarters',()=>db.doc('settings/quarters').set(qSettings)); });
+document.addEventListener('change',e=>{ const s=e.target.closest('[data-aselect]'); if(!s) return; const id=s.dataset.aselect; saveItem(id,{...items[id],area:s.value||''}); toast(s.value?items[id].name+' → '+areaBy(s.value).name:items[id].name+': no area'); });
+const openPillars=new Set(); let pcShow=false;
 function renderPillars(){
   const year=new Date().getFullYear(), live=Object.entries(items).filter(([id,it])=>!it.archived);
   const yh={}, cnt={}; QUARTERS.forEach(q=>{ yh[q.k]=0; cnt[q.k]=[]; });
@@ -2332,11 +2545,16 @@ function renderPillars(){
   conv.hidden=!gl.length;
   if(gl.length){
     const todo=gl.filter(([gid])=>!QK[gm[gid]]).length;
+    if(!todo && !pcShow){ conv.innerHTML=`<div class="pc-done">Your old life goals are all sorted into pillars. <button class="link-btn" data-pcshow>Review</button></div>`; }
+    else {
     conv.innerHTML=`<div class="card-h">Your old life goals <span class="eyebrow">${todo?todo+' to sort':'all sorted'}</span></div>
-      <div class="muted" style="margin:2px 0 10px;">Pick the pillar each old goal belongs to. Its tasks, and the hours they’ve logged in ${year}, then count toward that pillar. A task you’ve set a pillar on yourself keeps its own.</div>
+      <div class="muted" style="margin:2px 0 10px;">Pick the pillar each old goal belongs to, and the area if it has one. Its tasks, and the hours they’ve logged in ${year}, then count toward that pillar. A task you’ve set a pillar on yourself keeps its own.</div>
       ${gl.map(([gid,g])=>{ const n=Object.values(items).filter(it=>it.goal===gid).length, h=Object.values(items).filter(it=>it.goal===gid).reduce((s,it)=>s+yearHoursFor(it,year),0);
-        return `<div class="pc-row"><div class="pc-name">${esc(g.name)}<small>${n} task${n===1?'':'s'} · ${Math.round(h).toLocaleString()} h in ${year}</small></div>
+        const ga=(qSettings.goalAreaMap||{})[gid]||'';
+        return `<div class="pc-row"><div class="pc-name">${esc(g.name)}<small>${n} task${n===1?'':'s'} · ${Math.round(h).toLocaleString()} h in ${year}</small>
+            <select class="r-pillar pc-area" data-garea="${esc(gid)}" aria-label="Area for ${esc(g.name)}"><option value="">Area: none</option>${areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===ga?'selected':''}>Area: ${a.icon} ${esc(a.name)}</option>`).join('')}</select></div>
           <div class="q-chips">${QUARTERS.map(q=>`<button type="button" class="q-chip ${gm[gid]===q.k?'on':''}" data-gmap="${esc(gid)}" data-p="${q.k}" style="--qc:${q.c}">${q.icon} ${q.name}</button>`).join('')}</div></div>`; }).join('')}`;
+    }
   }
   document.getElementById('p-list').innerHTML=QUARTERS.map(q=>{ const list=cnt[q.k].sort((a,b)=>a[1].name.localeCompare(b[1].name)), open=openPillars.has(q.k), guessed=list.filter(([,it])=>qIsGuess(it)).length;
     return `<div class="card pl-card" style="--qc:${q.c}">
@@ -2344,10 +2562,11 @@ function renderPillars(){
         <span class="pl-title"><b>${q.name}</b><small>${q.tip}</small></span>
         <span class="pl-stats"><span><b>${h1(((qSettings.allow||{})[q.k]||0)*60)}</b> h / week wanted${q.k==='maintain'?' + work':''}</span><span><b>${Math.round(yh[q.k]).toLocaleString()}</b> h in ${year}</span><span><b>${list.length}</b> task${list.length===1?'':'s'}${guessed?` · ${guessed} guessed`:''}</span></span>
         <span class="fold-chev">▾</span></button>
-      ${open?`<div class="pl-tasks">${list.length?list.map(([id,it])=>`<div class="qs-row"><div class="qs-name">${esc(it.name)}<small>${esc(it.freq||'')}${it.min?' · '+minLabel(it.min):''}${qIsGuess(it)?' · guessed':''}</small></div>${qChips(id).replace(/<div class="field-label">[\s\S]*?<\/div>/,'')}</div>`).join(''):'<div class="empty">Nothing here yet.</div>'}</div>`:''}
+      ${open&&q.k==='maintain'?plannerHTML():''}${open&&q.k!=='maintain'?`<div class="pl-tasks">${list.length?pillarByArea(list):'<div class="empty">Nothing here yet.</div>'}</div>`:''}
     </div>`; }).join('');
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('[data-pcshow]')){ pcShow=true; renderPillars(); return; }
   const t=e.target.closest('[data-ptoggle]'); if(t){ const k=t.dataset.ptoggle; openPillars.has(k)?openPillars.delete(k):openPillars.add(k); renderPillars(); return; }
   const g=e.target.closest('[data-gmap]'); if(g){ const gid=g.dataset.gmap, p=g.dataset.p, gm={...qGoalMap()};
     gm[gid]=p; qSettings={...qSettings, goalMap:gm}; render(); if(db) write('settings/quarters',()=>db.doc('settings/quarters').set(qSettings));
@@ -2497,7 +2716,7 @@ function taskModal(id){
   openModal(`<h3>${esc(it.name)}</h3>
     <div class="muted" style="margin-bottom:14px;">${esc(it.cat)}${it.min?' · '+minLabel(it.min):''}${k==='dated'?' · fixed date':''}</div>
     ${timerBlock(id,null,r.done)}
-    ${qChips(id)}
+    ${qChips(id)}${areaChips(id)}
     <div class="form-grid">
       <div class="field"><label class="field-label" for="m-day">Day</label><select id="m-day">${k==='dated'?'':'<option value="">Not on a day yet</option>'}${dayOptions(cur)}</select></div>
       <div class="field"><label class="field-label" for="m-min">Minutes</label><input id="m-min" type="number" min="0" step="5" value="${it.min??''}"></div>
@@ -2829,6 +3048,8 @@ function editModal(id, defaults){
     <div class="form-grid">
       <div class="field wide"><label class="field-label" for="e-name">Name</label><input id="e-name" value="${esc(it.name)}" placeholder="What’s the task?"></div>
       ${pillarField('e-pillar', it, !id)}
+      ${areaField('e-area', it)}
+      <div class="field wide" id="e-zone-f" ${id&&qOf(it)==='maintain'&&kind(it)!=='routine'?'':'hidden'}><label class="field-label" for="e-zone">Zone</label><select id="e-zone">${zoneOptions(it.name?zoneOf(it):'House')}</select></div>
       <div class="field"><label class="field-label" for="e-freq">How often</label><select id="e-freq">${ph(it.freq)}${FREQS.map(f=>`<option ${f===it.freq?'selected':''}>${f}</option>`).join('')}</select></div>
       <div class="field"><label class="field-label" for="e-min">Minutes</label><input id="e-min" type="number" min="0" step="5" value="${it.min??''}" placeholder="e.g. 30"></div>
       <div class="field"><label class="field-label" for="e-type">Kind</label><select id="e-type">${ph(it.type)}${['Recurring','One-Time'].map(t=>`<option ${t===it.type?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -2841,6 +3062,7 @@ function editModal(id, defaults){
       <button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>${id?'Save':'Add'}</button></div>`, m=>{
     const v=s=>m.querySelector(s).value;
     m.querySelector('[data-x]').onclick=closeModal;
+    const pSel=m.querySelector('#e-pillar'); if(pSel) pSel.addEventListener('change',()=>{ m.querySelector('#e-zone-f').hidden=pSel.value!=='maintain'; });
     const del=m.querySelector('[data-del]');
     if(del) del.onclick=()=>{ if(!armed){ armed=true; del.textContent='Tap again to delete'; return; }
       delete items[id]; closeModal(); render(); write('items/'+id,()=>db.doc('items/'+id).delete()).then(()=>toast('Deleted')); };
@@ -2856,6 +3078,8 @@ function editModal(id, defaults){
       const minV=v('#e-min');
       const data={...it, name, cat, freq, type, min:minV===''?null:Number(minV),
         days:v('#e-days').trim(), due:v('#e-due')||null, date:v('#e-date')||null, quarter:pillar||it.quarter||null};
+      if(!m.querySelector('#e-zone-f').hidden) data.zone=v('#e-zone');
+      data.area=v('#e-area')||'';
       if(INTERVAL[data.freq] && !data.date && !data.due) data.due=todayISO();
       let nid=id || (name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'task');
       if(!id && items[nid]) nid+='-'+Math.random().toString(36).slice(2,6);
@@ -2918,6 +3142,8 @@ loadWeather();
   db.collection('quotes').onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); quotes=n; quotesLoaded=true; advanceQuoteOnce(); renderQuote(); if(tab==='year') renderQuoteList(); });
   db.doc('settings/quote').onSnapshot(s=>{ quoteState=s.exists?{...s.data()}:{i:-1}; advanceQuoteOnce(); renderQuote(); }, ()=>{ if(quoteState===null){ quoteState={i:-1}; advanceQuoteOnce(); } });
   db.doc('settings/quarters').onSnapshot(s=>{ if(s.exists){ const d=s.data(); qSettings={...d, allow:{...Q_DEFAULT,...(d.allow||{})}}; } render(); });
+  db.doc('settings/areas').onSnapshot(s=>{ areasDoc=s.exists?s.data():null; render(); });
+  db.doc('settings/zones').onSnapshot(s=>{ zonesDoc=s.exists?s.data():null; if(tab==='goals') render(); });
   db.collection('plans').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); plansAll=n; render(); });
   db.collection('days').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); daysAll=n; if(tab==='day') render(); });
   db.collection('weeks').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); weeksAll=n; if(tab==='month') renderMonth(); else if(tab==='calendar' && viewWs!==ws) render(); });
