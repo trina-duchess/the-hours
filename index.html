@@ -635,9 +635,8 @@
 </style>
 <style>
   /* Day view */
-  .dv-wrap { display:grid; grid-template-columns:minmax(220px,300px) minmax(0,1fr); gap:16px; align-items:start; }
-  .dv-tray-card { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow-y:auto; }
-  .dv-tray { display:flex; flex-direction:column; gap:6px; min-height:60px; border-radius:8px; }
+  .dv-wrap { display:block; max-width:980px; }
+  .dv-tray { border-radius:8px; }
   .dv-tray.drag-over, .dv-any.drag-over, .dv-tl.drag-over { outline:2px dashed var(--accent); outline-offset:3px; }
   .dv-day { padding:18px 18px 22px; }
   .dv-head { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
@@ -652,8 +651,11 @@
   .dv-any { background:var(--bg); border:1px dashed var(--line-strong); border-radius:10px; padding:10px 12px; margin-bottom:14px; }
   .dv-any-list { display:flex; flex-wrap:wrap; gap:6px; }
   .dv-any-list .chip { width:auto; flex:0 1 220px; }
+  .dv-wait { margin-top:12px; padding-top:10px; border-top:1px dashed var(--line-strong); }
+  .dv-tip { text-transform:none; letter-spacing:0; font-family:var(--f-body); font-size:12px; margin-left:6px; }
+  .dv-tray .chip { opacity:.9; }
   .dv-tl { position:relative; padding-left:58px; }
-  .dv-grid { position:relative; }
+  .dv-grid { position:relative; margin-bottom:14px; }
   .dv-hour { position:absolute; left:-58px; right:0; border-top:1px solid var(--line); }
   .dv-hour span { position:absolute; left:0; top:-8px; width:50px; text-align:right; font-family:var(--f-mono); font-size:10.5px; color:var(--ink-faded); background:var(--paper); padding-right:6px; }
   .dv-hour:first-child span { top:2px; }
@@ -671,10 +673,6 @@
   .dv-block.short .dv-b-name { white-space:nowrap; }
   @media (max-width:900px){
     .dv-wrap { grid-template-columns:minmax(0,1fr); }
-    .dv-tray-card { position:static; max-height:none; }
-    .dv-tray-card:not(.tray-open) > .muted, .dv-tray-card:not(.tray-open) > .dv-tray { display:none; }
-    .dv-tray-card:not(.tray-open) { padding-top:14px; padding-bottom:14px; }
-    .dv-tray { flex-direction:row; flex-wrap:wrap; } .dv-tray .chip { width:auto; flex:0 1 200px; }
     .dv-day { padding:14px 12px 18px; }
     .dv-tl { padding-left:50px; } .dv-hour { left:-50px; } .dv-hour span { width:44px; }
     .dv-wx-i { font-size:32px; } .dv-wx b, .dv-free b { font-size:24px; }
@@ -708,11 +706,6 @@
       <h2 class="m-title" id="d-title">—</h2>
     </div>
     <div class="dv-wrap">
-      <aside class="card dv-tray-card">
-        <button type="button" class="card-h tray-toggle" id="dv-tray-toggle" aria-expanded="false">Not on a day yet <span class="eyebrow" id="dv-tray-count"></span><span class="chev">▾</span></button>
-        <div class="muted" id="dv-tip" style="margin:2px 0 10px;"></div>
-        <div class="dv-tray" id="dv-tray" data-drop=""></div>
-      </aside>
       <div class="card dv-day">
         <div class="dv-head" id="dv-head"></div>
         <div class="dv-any" id="dv-any"></div>
@@ -2394,7 +2387,7 @@ document.addEventListener('pointerup',()=>{
 /* ---------- Day view: one day as a timeline you can drop tasks onto ----------
    Times you give tasks are kept per day in days/d<YYYY-MM-DD> = {times:{rowKey:'HH:MM'}}.
    Events keep their own time. Anything without a time sits in "Anytime today". */
-let dayCursor=todayISO(), daysAll={}, dvTrayOpen=false;
+let dayCursor=todayISO(), daysAll={};
 const DV_H=60;   // pixels per hour
 function dayTimes(d){ return ((daysAll['d'+d]||{}).times)||{}; }
 function setDayTime(d, key, t){
@@ -2407,7 +2400,7 @@ const toMin=t=>{ const [h,m]=t.split(':').map(Number); return h*60+m; };
 const fromMin=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 function dvBounds(timed){
   const [wh,wm]=(settings.wakeTime||'06:00').split(':').map(Number);
-  let a=Math.floor((wh*60+wm)/60)*60, b=Math.min(24*60, a+Math.ceil((settings.dayHours||16))*60);
+  let a=Math.floor((wh*60+wm)/60)*60, b=Math.min(24*60, a+Math.ceil(settings.dayHours||16)*60);
   timed.forEach(x=>{ a=Math.min(a,Math.floor(x.s/60)*60); b=Math.max(b,Math.min(24*60,Math.ceil((x.s+x.dur)/60)*60)); });
   return [a,b];
 }
@@ -2423,12 +2416,8 @@ function renderDay(){
   const d=dayCursor, t=todayISO(); viewWs=mondayOf(d); monthReg=[]; dvReg=[];
   const here=viewWs===ws, rows=viewRows(), i=(fromISO(d).getDay()+6)%7;
   document.getElementById('d-title').textContent=fromISO(d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})+(d===t?' · Today':'');
-  // tray: that week's tasks without a day
+  // that week's tasks without a day: shown inside the Anytime box, ready to pull onto today
   const tray=rows.filter(r=>!r.done && !r.day);
-  document.getElementById('dv-tray-count').textContent=tray.length?'· '+tray.length:'';
-  const trayEl=document.getElementById('dv-tray'); trayEl.dataset.drop='';
-  const tc=document.querySelector('.dv-tray-card'); tc.classList.toggle('tray-open',dvTrayOpen); document.getElementById('dv-tray-toggle').setAttribute('aria-expanded',dvTrayOpen);
-  trayEl.innerHTML=!loaded?'<div class="empty">Loading…</div>':tray.length?tray.map(r=>{ const j=dvReg.push(r)-1; return (here?taskChip(r):otherChip(r)).replace('<button ',`<button data-dvplace="${j}" `); }).join(''):'<div class="empty">Nothing waiting for a day this week.</div>';
   // the day
   const list=orderDay(d, rows.filter(r=>r.day===d)), times=dayTimes(d);
   const timed=[], any=[];
@@ -2448,18 +2437,18 @@ function renderDay(){
     <div class="dv-free ${over?'over':''}"><b>${over?h1(used-cap):h1(cap-used)} h</b> ${over?'over':'free'}<div class="muted">${[work[i]?`Work ${h1(work[i])} h`:'',rt[i]?`Routines ${minLabel(rt[i])}`:'',list.length?`${list.length} item${list.length>1?'s':''}`:''].filter(Boolean).join(' · ')||'Nothing planned yet'}</div></div>`;
   const anyEl=document.getElementById('dv-any'); anyEl.dataset.drop=d; anyEl.dataset.dayview='any';
   anyEl.innerHTML=`<div class="dv-label">Anytime today${any.length?' · '+any.length:''}</div><div class="dv-any-list">${any.length?any.map(r=>{ const j=dvReg.push(r)-1;
-      return (r.eventDay||r.src==='event'?eventChip(r,d):r.sid?sessChip(r):here?taskChip(r):otherChip(r)).replace('<button ',`<button data-dvitem="${j}" `); }).join(''):'<span class="muted">Drag something here to do it today without a set time.</span>'}</div>`;
+      return (r.eventDay||r.src==='event'?eventChip(r,d):r.sid?sessChip(r):here?taskChip(r):otherChip(r)).replace('<button ',`<button data-dvitem="${j}" `); }).join(''):'<span class="muted">Nothing yet without a time.</span>'}</div>
+    ${tray.length?`<div class="dv-label dv-wait">Not on a day yet this week · ${tray.length} <span class="dv-tip">${isPhone()?'tap one to add it to today':'drag one onto a time, or tap it to add it to today'}</span></div>
+      <div class="dv-any-list dv-tray" data-drop="">${tray.map(r=>{ const j=dvReg.push(r)-1; return (here?taskChip(r):otherChip(r)).replace('<button ',`<button data-dvplace="${j}" `); }).join('')}</div>`:''}`;
   const tl=document.getElementById('dv-tl'); tl.dataset.drop=d; tl.dataset.dayview='tl'; tl.dataset.start=a;
   let h=`<div class="dv-grid" style="height:${(b-a)/60*DV_H}px">`;
-  for(let m=a;m<b;m+=60) h+=`<div class="dv-hour" style="top:${(m-a)/60*DV_H}px"><span>${timeLabel(fromMin(m)).replace(':00','')}</span></div>`;
+  for(let m=a;m<=b;m+=60) h+=`<div class="dv-hour" style="top:${(m-a)/60*DV_H}px"><span>${timeLabel(fromMin(m)).replace(':00','')}</span></div>`;
   if(d===t){ const n=new Date(), nm=n.getHours()*60+n.getMinutes(); if(nm>=a&&nm<=b) h+=`<div class="dv-now" style="top:${(nm-a)/60*DV_H}px"></div>`; }
   timed.forEach(x=>{ const r=x.r, j=dvReg.push(r)-1, ev=r.eventDay||r.src==='event', hgt=Math.max(22,x.dur/60*DV_H-3);
     const st=fromMin(x.s), en=fromMin(Math.min(24*60-1,x.s+x.dur));
     h+=`<button class="dv-block ${ev?'ev':''} ${r.done?'done':''} ${hgt<40?'short':''}" ${dvAttrs(r)} data-dvitem="${j}" style="top:${((x.s-a)/60*DV_H+1).toFixed(1)}px;height:${hgt.toFixed(1)}px;left:calc(${(x.lane/x.n*100).toFixed(2)}% + 2px);width:calc(${(100/x.n).toFixed(2)}% - 4px);--c:${catColor(r.it.cat)}">
       <span class="dv-b-name">${esc(r.it.name)}</span><span class="dv-b-time">${timeLabel(st)}–${timeLabel(en)}</span></button>`; });
   tl.innerHTML=h+'</div>';
-  document.getElementById('dv-tip').textContent = isPhone() ? 'Tap a task to give it a time today.' : 'Drag a task onto a time, or tap it to choose one. Drag it to “Anytime today” to clear its time.';
-  if(!renderDay.scrolled && d===t){ renderDay.scrolled=true; const n=new Date(), nm=n.getHours()*60; setTimeout(()=>{ const y=tl.getBoundingClientRect().top+scrollY+Math.max(0,(nm-a)/60*DV_H-120); if(nm>a+120) window.scrollTo({top:y-160,behavior:'smooth'}); },60); }
 }
 function dvOpenDetails(r){
   if(r.eventDay||r.src==='event') return eventModal(r.id, r.day);
@@ -2490,7 +2479,6 @@ function dvPlace(r, d){
 }
 document.getElementById('panel-day').addEventListener('click',e=>{
   if(suppressClick) return;
-  if(e.target.closest('#dv-tray-toggle')){ if(isPhone()){ dvTrayOpen=!dvTrayOpen; renderDay(); } return; }
   const p=e.target.closest('[data-dvplace]'); if(p){ e.stopPropagation(); e.preventDefault(); const r=dvReg[+p.dataset.dvplace]; if(r) dvTimeModal(r,true); return; }
   const it=e.target.closest('[data-dvitem]'); if(it){ const r=dvReg[+it.dataset.dvitem]; if(!r) return;
     if(r.eventDay||r.src==='event') return;          // events open their own popup
