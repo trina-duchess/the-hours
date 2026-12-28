@@ -782,6 +782,15 @@
   .pc-area { margin-top:6px; display:block; }
   .al-z { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--ink-faded); white-space:nowrap; } .al-z input { width:auto; min-height:0; }
 </style>
+<style>
+  .tg-line { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  .tg { font-size:11px; line-height:1; padding:4px 7px; border-radius:10px; border:1px solid var(--line); background:var(--paper); color:var(--ink-soft); white-space:nowrap; }
+  .tg[style*="--qc"] { border-color:var(--qc); background:color-mix(in srgb, var(--qc) 14%, var(--paper)); color:var(--ink); }
+  .tg i { font-style:normal; opacity:.6; }
+  .tg-a { background:var(--accent-soft); border-color:var(--accent); color:var(--ink); }
+  .tg-none { border-style:dashed; color:var(--ink-faded); }
+  .tg-z { background:var(--bg); }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -1205,6 +1214,15 @@ function putInWeek(id, wk){
   else setPlanIn(wk, id, null);
   toast(`${it.name} ${moved?'moved':'added'} to ${label} · it’s in “Not on a day yet”`);
 }
+/* a task's Pillar · Area · Zone, as small tags */
+function tagLine(it){
+  const q=qOf(it), a=aOf(it), z=a&&areaHasZones(a)?zoneOf(it):null, A=a?areaBy(a):null;
+  const tags=[];
+  if(q) tags.push(`<span class="tg" style="--qc:${QK[q].c}">${QK[q].icon} ${QK[q].name}${qIsGuess(it)?' <i>guess</i>':''}</span>`);
+  tags.push(A?`<span class="tg tg-a">${A.icon} ${esc(A.name)}</span>`:`<span class="tg tg-none">No area yet</span>`);
+  if(z && z!=='-') tags.push(`<span class="tg tg-z">⌂ ${esc(z.replace('/',' › '))}</span>`);
+  return `<div class="tg-line">${tags.join('')}</div>`;
+}
 function renderTasks(){
   const q=document.getElementById('t-search').value.trim().toLowerCase();
   const pName=it=>{ const p=qOf(it); return p?QK[p].name:(it.cat==='Work'?'Work':'Other'); };
@@ -1218,7 +1236,7 @@ function renderTasks(){
     if(k==='event') info=`${esc(repeatText(it))}${it.repeat&&it.repeat!=='none'?'':' · '+fmt(it.date)}${it.time?' · '+timeLabel(it.time):''}${it.min?' · '+minLabel(it.min):''}`;
     if(it.archived) info+=' · finished';
     { const st=timeStats(it); if(st) info+=` · really ${minLabel(Math.round(st.avg))} on average`; }
-    return `<div class="t-row"><div class="t-main"><div class="t-name">${esc(it.name)}</div><div class="t-meta">${info}</div></div>
+    return `<div class="t-row"><div class="t-main"><div class="t-name">${esc(it.name)}</div><div class="t-meta">${info}</div>${tagLine(it)}</div>
       ${(k==='recurring'||k==='adhoc')?['this','next'].map(w=>{ const wk=w==='this'?ws:addDays(ws,7), on=inWeek(id,wk)&&!isRepeatable(it);
         return `<button class="wk-btn ${on?'on':''}" data-putwk="${w}" data-id="${esc(id)}" aria-label="Add ${esc(it.name)} to ${w} week">${on?'✓ ':'+ '}${w==='this'?'This week':'Next week'}</button>`; }).join(''):''}
       <button class="icon-btn" data-edit="${esc(id)}" aria-label="Edit ${esc(it.name)}">✎</button></div>`;
