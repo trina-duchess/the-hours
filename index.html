@@ -780,6 +780,7 @@
   .pa-group { margin-top:6px; } .pa-h { font-family:var(--f-mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft); padding:12px 0 4px; border-bottom:1px solid var(--line); }
   .pa-ctl { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:4px; } .pa-ctl .q-pick { margin:0; } .pa-ctl .q-chips { margin-top:0; }
   .pc-area { margin-top:6px; display:block; }
+  .al-z { display:flex; align-items:center; gap:4px; font-size:12px; color:var(--ink-faded); white-space:nowrap; } .al-z input { width:auto; min-height:0; }
 </style>
 <div class="app wide">
   <div class="header">
@@ -1885,6 +1886,7 @@ function eventModal(id, day){
     del.onclick=()=>{ if(!armed){ armed=true; del.textContent='Tap again to delete'; return; } delete items[id]; closeModal(); render(); write('items/'+id,()=>db.doc('items/'+id).delete()).then(()=>toast('Deleted')); };
     m.querySelector('[data-ok]').onclick=()=>{
       const name=v('#ev-name').trim(); if(!name){ m.querySelector('#ev-name').focus(); return; }
+      if(!v('#ev-area')){ m.querySelector('#ev-area').focus(); toast('Choose an area.'); return; }
       const r=v('#ev-rep'), mv=v('#ev-min');
       const data={...it, name, date:v('#ev-date')||it.date, time:readTime(m,'ev-time'), min:mv===''?null:Number(mv), repeat:r,
         freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r], cat:it.cat||QK[v('#ev-pillar')||'play'].name, quarter:v('#ev-pillar')||it.quarter||null, area:v('#ev-area')||'', event:true, due:null};
@@ -2030,6 +2032,7 @@ function addEventModal(day, pre){
       const name=m.querySelector('#ae-name').value.trim(); if(!name) return fail('Give the event a name.','#ae-name');
       const date=m.querySelector('#ae-date').value; if(!date) return fail('Pick a date.','#ae-date');
       const pillar=m.querySelector('#ae-pillar').value; if(!pillar) return fail('Choose a Life Pillar.','#ae-pillar'); const cat=QK[pillar].name;
+      if(!m.querySelector('#ae-area').value) return fail('Choose an area.','#ae-area');
       const mv=m.querySelector('#ae-min').value;
       const r=m.querySelector('#ae-rep').value;
       const data={name,cat,event:true,repeat:r,time:readTime(m,'ae-time'),freq:{none:'Once',weekly:'Weekly',monthly:'Monthly',yearly:'Annual'}[r],type:'One-Time',min:mv===''?null:Number(mv),days:'',date,due:null,lastDone:null,quarter:pillar,area:m.querySelector('#ae-area').value||''};
@@ -2053,6 +2056,7 @@ function addEventModal(day, pre){
       const name=m.querySelector('#nt-name').value.trim(); if(!name) return fail('Give the task a name.','#nt-name');
       const date=m.querySelector('#nt-date').value; if(!date) return fail('Pick a day.','#nt-date');
       const pillar=m.querySelector('#nt-pillar').value; if(!pillar) return fail('Choose a Life Pillar.','#nt-pillar'); const cat=QK[pillar].name;
+      if(!m.querySelector('#nt-area').value) return fail('Choose an area.','#nt-area');
       const freq=m.querySelector('#nt-freq').value, mv=m.querySelector('#nt-min').value;
       const data={name,cat,freq,type:freq==='Once'?'One-Time':'Recurring',min:mv===''?null:Number(mv),days:'',date:null,
         due:INTERVAL[freq]?date:null,lastDone:null,quarter:pillar,area:m.querySelector('#nt-area').value||''};
@@ -2383,14 +2387,17 @@ const AREA_DEFAULT=[
   {k:'health', name:'Health',            icon:'💪'},
   {k:'skills', name:'Skill set',         icon:'🎨'},
   {k:'people', name:'Be good to people', icon:'🤲'},
-  {k:'mind',   name:'Steady mind',       icon:'🧘'}];
+  {k:'mind',   name:'Steady mind',       icon:'🧘'},
+  {k:'house',  name:'House I am Proud Of', icon:'🏡', zones:true}];
 let areasDoc=null;
 function areaList(){ return (areasDoc && Array.isArray(areasDoc.list) && areasDoc.list.length) ? areasDoc.list : AREA_DEFAULT; }
 function areaBy(k){ return areaList().find(a=>a.k===k)||null; }
+function areaHasZonesObj(a){ return a.zones===true || (a.zones===undefined && /\b(house|home)\b/i.test(a.name)); }
+function areaHasZones(k){ const a=areaBy(k); return !!a && (a.zones===true || (a.zones===undefined && /\b(house|home)\b/i.test(a.name))); }
 function aOf(it){ if(!it) return null; if(it.area && areaBy(it.area)) return it.area; const g=it.goal && ((qSettings.goalAreaMap||{})[it.goal]); return g && areaBy(g) ? g : null; }
 function areaField(id, it){
   const cur=it?aOf(it):null;
-  return `<div class="field wide"><label class="field-label" for="${id}">Area it builds toward (optional)</label><select id="${id}"><option value="">None</option>${areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===cur?'selected':''}>${a.icon} ${esc(a.name)}</option>`).join('')}</select></div>`;
+  return `<div class="field wide"><label class="field-label" for="${id}">Area</label><select id="${id}">${cur?'':'<option value="" selected disabled hidden>Choose an area…</option>'}${areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===cur?'selected':''}>${a.icon} ${esc(a.name)}</option>`).join('')}</select></div>`;
 }
 function areaChips(id){
   const it=items[id]; if(!it) return ''; const cur=aOf(it);
@@ -2402,12 +2409,14 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-aset]'); 
   toast(off?it.name+': no area':it.name+' → '+areaBy(k).name); }, true);
 function areasModal(){
   let list=JSON.parse(JSON.stringify(areaList()));
-  const draw=m=>{ m.querySelector('#al').innerHTML=list.map((a,i)=>`<div class="zl-row" style="margin-bottom:6px;"><input value="${esc(a.icon)}" data-ai="${i}" style="width:56px;flex:0 0 56px;text-align:center" aria-label="Icon"><input value="${esc(a.name)}" data-an="${i}" aria-label="Area name"><button class="icon-btn" data-adel="${i}" aria-label="Remove ${esc(a.name)}">✕</button></div>`).join(''); };
-  openModal(`<h3>Areas</h3><div class="muted" style="margin-bottom:10px;">The parts of your life your tasks build toward. A task can have one, in any pillar.</div>
+  const draw=m=>{ m.querySelector('#al').innerHTML=list.map((a,i)=>`<div class="zl-row" style="margin-bottom:6px;"><input value="${esc(a.icon)}" data-ai="${i}" style="width:56px;flex:0 0 56px;text-align:center" aria-label="Icon"><input value="${esc(a.name)}" data-an="${i}" aria-label="Area name">
+      <label class="al-z"><input type="checkbox" data-az="${i}" ${areaHasZonesObj(a)?'checked':''}> zones</label><button class="icon-btn" data-adel="${i}" aria-label="Remove ${esc(a.name)}">✕</button></div>`).join(''); };
+  openModal(`<h3>Areas</h3><div class="muted" style="margin-bottom:10px;">The parts of your life your tasks build toward. Every task has one, in any pillar. Tick <b>zones</b> for an area whose tasks happen in places, like your house and yard; those tasks then get a zone.</div>
     <div id="al"></div><button class="link-btn" data-aadd>+ Add an area</button>
     <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Save</button></div>`, m=>{
     draw(m);
     m.addEventListener('input',e=>{ const t=e.target; if(t.dataset.an!=null) list[+t.dataset.an].name=t.value; if(t.dataset.ai!=null) list[+t.dataset.ai].icon=t.value; });
+    m.addEventListener('change',e=>{ const t=e.target; if(t.dataset.az!=null) list[+t.dataset.az].zones=t.checked; });
     m.addEventListener('click',e=>{ const t=e.target; if(t.dataset.adel!=null){ list.splice(+t.dataset.adel,1); draw(m); } if(t.hasAttribute('data-aadd')){ list.push({k:'a'+Date.now().toString(36),name:'New area',icon:'⭐'}); draw(m); } });
     m.querySelector('[data-x]').onclick=closeModal;
     m.querySelector('[data-ok]').onclick=()=>{ list=list.filter(a=>a.name.trim()).map(a=>({...a,name:a.name.trim(),icon:(a.icon||'⭐').trim()})); areasDoc={list}; closeModal(); render();
@@ -2425,15 +2434,17 @@ function zoneGuess(it){
   const m=/^\s*([^-–:]{2,30}?)\s*[-–:]\s+\S/.exec(it.name||'');
   if(m){ const pre=m[1].trim(); if(Z_YARD.test(pre)) return 'Yard'; if(/^car$/i.test(pre)) return 'Car'; return 'House/'+pre.replace(/\b\w/g,c=>c.toUpperCase()); }
   if(/\bcar\b/i.test(it.name||'')) return 'Car';
+  if(it.cat==='Finance' || it.cat==='Personal' || it.cat==='Work') return '-';
   if(it.cat==='Yard' || /\b(lawn|grass|mow|yard|weeds?|hedge|bushes|shrubs|pinecones|leaves|gutters)\b/i.test(it.name||'')) return 'Yard';
   return 'House';
 }
-function zoneOf(it){ return it.zone || zoneGuess(it); }
+function zoneOf(it){ const a=aOf(it); if(a && !areaHasZones(a)) return '-'; return it.zone || zoneGuess(it); }
+const NO_ZONE='Not in a zone';
 function zoneList(){
   if(zonesDoc && Array.isArray(zonesDoc.list)) return zonesDoc.list;
   // first time: build the zones from the tasks you already have
   const m=new Map([['House',new Set()],['Yard',new Set()]]);
-  Object.values(items).forEach(it=>{ if(it.archived||qOf(it)!=='maintain'||kind(it)==='routine'||it.event||it.cat==='Work') return; const [z,sub]=zoneOf(it).split('/'); if(!m.has(z)) m.set(z,new Set()); if(sub) m.get(z).add(sub); });
+  Object.values(items).forEach(it=>{ if(it.archived||qOf(it)!=='maintain'||kind(it)==='routine'||it.event||it.cat==='Work'||zoneOf(it)==='-') return; const [z,sub]=zoneOf(it).split('/'); if(!m.has(z)) m.set(z,new Set()); if(sub) m.get(z).add(sub); });
   return [...m].map(([name,subs])=>({name, subs:[...subs].sort()}));
 }
 function saveZones(list){ zonesDoc={list}; render(); if(db) write('settings/zones',()=>db.doc('settings/zones').set(zonesDoc)); }
@@ -2449,10 +2460,10 @@ function takeOut(id, wk){
 function plannerHTML(){
   const wk = planWk==='next' ? addDays(ws,7) : ws, list=mTasks(), zl=zoneList();
   const chosen=list.filter(([id])=>inThat(id,wk)), mins=chosen.reduce((s,[,it])=>s+(it.min||0),0), cap=(qSettings.allow.maintain||0)*60, over=cap&&mins>cap;
-  const byZone={}; list.forEach(x=>{ const [z,sub]=zoneOf(x[1]).split('/'); ((byZone[z]=byZone[z]||{})[sub||'']=byZone[z][sub||'']||[]).push(x); });
-  const known=new Set(zl.map(z=>z.name)); const zones=[...zl, ...Object.keys(byZone).filter(z=>!known.has(z)).map(name=>({name,subs:[]}))];
+  const byZone={}; list.forEach(x=>{ const zz=zoneOf(x[1]); const [z,sub]=zz==='-'?[NO_ZONE,'']:zz.split('/'); ((byZone[z]=byZone[z]||{})[sub||'']=byZone[z][sub||'']||[]).push(x); });
+  const known=new Set(zl.map(z=>z.name)); const zones=[...zl, ...Object.keys(byZone).filter(z=>!known.has(z)&&z!==NO_ZONE).map(name=>({name,subs:[]})), ...(byZone[NO_ZONE]?[{name:NO_ZONE,subs:[]}]:[])];
   const row=([id,it])=>{ const on=inThat(id,wk), proj=it.type==='One-Time' && (it.min||0)>=120;
-    const sub=zoneOf(it).split('/')[1], short=sub ? (it.name||'').replace(new RegExp('^\\s*'+sub.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*','i'),'') : it.name;
+    const sub=zoneOf(it)==='-'?null:zoneOf(it).split('/')[1], short=sub ? (it.name||'').replace(new RegExp('^\\s*'+sub.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[-–:]\\s*','i'),'') : it.name;
     return `<div class="mp-row ${on?'on':''}"><div class="mp-main"><div class="mp-name">${esc(short||it.name)}</div>
       <div class="mp-meta">${it.min?minLabel(it.min):'no time set'} · ${esc(it.freq==='Ad Hoc'?'whenever':it.freq||'')}${proj?` · <button class="link-btn" data-tobuild="${esc(id)}">a project? move to 🧱 Build</button>`:''}</div></div>
       <button class="mp-zone" data-zmove="${esc(id)}" title="Change zone">⌂</button>
@@ -2487,13 +2498,13 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-zedit]')) zonesModal();
   const mp=e.target.closest('[data-openplanner]'); if(mp){ openPillars.add('maintain'); switchTab('goals'); }
 });
-function zoneOptions(sel){ return zoneList().map(z=>[`<option value="${esc(z.name)}" ${sel===z.name?'selected':''}>${esc(z.name)}</option>`, ...(z.subs||[]).map(sn=>`<option value="${esc(z.name+'/'+sn)}" ${sel===z.name+'/'+sn?'selected':''}>${esc(z.name)} › ${esc(sn)}</option>`)].join('')).join(''); }
+function zoneOptions(sel){ return `<option value="-" ${sel==='-'?'selected':''}>No zone (money, errands, life admin)</option>`+zoneList().map(z=>[`<option value="${esc(z.name)}" ${sel===z.name?'selected':''}>${esc(z.name)}</option>`, ...(z.subs||[]).map(sn=>`<option value="${esc(z.name+'/'+sn)}" ${sel===z.name+'/'+sn?'selected':''}>${esc(z.name)} › ${esc(sn)}</option>`)].join('')).join(''); }
 function zoneMoveModal(id){
   const it=items[id];
   openModal(`<h3>${esc(it.name)}</h3><div class="field" style="margin-top:8px;"><label class="field-label" for="zm-sel">Zone</label><select id="zm-sel">${zoneOptions(zoneOf(it))}</select></div>
     <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Move</button></div>`, m=>{
     m.querySelector('[data-x]').onclick=closeModal;
-    m.querySelector('[data-ok]').onclick=()=>{ const z=m.querySelector('#zm-sel').value; closeModal(); saveItem(id,{...items[id],zone:z}); toast('Moved to '+z.replace('/',' › ')); };
+    m.querySelector('[data-ok]').onclick=()=>{ const z=m.querySelector('#zm-sel').value; closeModal(); saveItem(id,{...items[id],zone:z}); toast(z==='-'?'No zone':'Moved to '+z.replace('/',' › ')); };
   });
 }
 function zonesModal(){
@@ -3049,7 +3060,7 @@ function editModal(id, defaults){
       <div class="field wide"><label class="field-label" for="e-name">Name</label><input id="e-name" value="${esc(it.name)}" placeholder="What’s the task?"></div>
       ${pillarField('e-pillar', it, !id)}
       ${areaField('e-area', it)}
-      <div class="field wide" id="e-zone-f" ${id&&qOf(it)==='maintain'&&kind(it)!=='routine'?'':'hidden'}><label class="field-label" for="e-zone">Zone</label><select id="e-zone">${zoneOptions(it.name?zoneOf(it):'House')}</select></div>
+      <div class="field wide" id="e-zone-f" ${aOf(it)&&areaHasZones(aOf(it))&&kind(it)!=='routine'?'':'hidden'}><label class="field-label" for="e-zone">Zone</label><select id="e-zone">${zoneOptions(it.name?zoneOf(it):'House')}</select></div>
       <div class="field"><label class="field-label" for="e-freq">How often</label><select id="e-freq">${ph(it.freq)}${FREQS.map(f=>`<option ${f===it.freq?'selected':''}>${f}</option>`).join('')}</select></div>
       <div class="field"><label class="field-label" for="e-min">Minutes</label><input id="e-min" type="number" min="0" step="5" value="${it.min??''}" placeholder="e.g. 30"></div>
       <div class="field"><label class="field-label" for="e-type">Kind</label><select id="e-type">${ph(it.type)}${['Recurring','One-Time'].map(t=>`<option ${t===it.type?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -3062,7 +3073,7 @@ function editModal(id, defaults){
       <button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>${id?'Save':'Add'}</button></div>`, m=>{
     const v=s=>m.querySelector(s).value;
     m.querySelector('[data-x]').onclick=closeModal;
-    const pSel=m.querySelector('#e-pillar'); if(pSel) pSel.addEventListener('change',()=>{ m.querySelector('#e-zone-f').hidden=pSel.value!=='maintain'; });
+    const aSel=m.querySelector('#e-area'); aSel.addEventListener('change',()=>{ const zf=m.querySelector('#e-zone-f'); zf.hidden=!areaHasZones(aSel.value); if(!zf.hidden && m.querySelector('#e-zone').value==='-') m.querySelector('#e-zone').value='House'; });
     const del=m.querySelector('[data-del]');
     if(del) del.onclick=()=>{ if(!armed){ armed=true; del.textContent='Tap again to delete'; return; }
       delete items[id]; closeModal(); render(); write('items/'+id,()=>db.doc('items/'+id).delete()).then(()=>toast('Deleted')); };
@@ -3078,8 +3089,8 @@ function editModal(id, defaults){
       const minV=v('#e-min');
       const data={...it, name, cat, freq, type, min:minV===''?null:Number(minV),
         days:v('#e-days').trim(), due:v('#e-due')||null, date:v('#e-date')||null, quarter:pillar||it.quarter||null};
-      if(!m.querySelector('#e-zone-f').hidden) data.zone=v('#e-zone');
-      data.area=v('#e-area')||'';
+      const area=v('#e-area'); if(!area) return fail('Choose an area.','#e-area');
+      data.area=area; data.zone=m.querySelector('#e-zone-f').hidden ? '-' : v('#e-zone');
       if(INTERVAL[data.freq] && !data.date && !data.due) data.due=todayISO();
       let nid=id || (name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'task');
       if(!id && items[nid]) nid+='-'+Math.random().toString(36).slice(2,6);
