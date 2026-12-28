@@ -736,7 +736,9 @@
   .pc-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 0; border-top:1px solid var(--line); }
   .pc-name { font-weight:500; min-width:180px; } .pc-name small { display:block; font-weight:400; font-size:12px; color:var(--ink-faded); }
   .pc-row .q-chips { margin-top:0; }
-  .pc-done { font-size:13px; color:var(--ink-soft); }
+  .pc-toggle { display:flex; align-items:center; width:100%; background:none; border:none; padding:0; font:inherit; color:var(--ink); text-align:left; cursor:pointer; }
+  .pc-toggle .fold-chev { margin-left:auto; color:var(--ink-faded); transition:transform .15s; transform:rotate(-90deg); } .pc-toggle[aria-expanded="true"] .fold-chev { transform:none; }
+  .pc-toggle[aria-expanded="true"] { margin-bottom:4px; }
   .pl-card { padding:14px 18px; margin-bottom:10px; border-left:4px solid var(--qc); }
   .pl-head { display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; padding:0; font:inherit; color:var(--ink); text-align:left; cursor:pointer; }
   .pl-title { min-width:110px; } .pl-title b { font-family:var(--f-display); font-size:19px; font-weight:500; display:block; } .pl-title small { color:var(--ink-faded); font-size:12px; }
@@ -790,6 +792,12 @@
   .tg-a { background:var(--accent-soft); border-color:var(--accent); color:var(--ink); }
   .tg-none { border-style:dashed; color:var(--ink-faded); }
   .tg-z { background:var(--bg); }
+</style>
+<style>
+  .sg-list { max-height:60vh; }
+  .sg-row { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .sg-name { flex:1; min-width:0; font-weight:500; overflow-wrap:anywhere; } .sg-name small { display:block; font-weight:400; font-size:11.5px; color:var(--ink-faded); }
+  .sg-row select { width:auto; max-width:48%; min-height:34px; padding:4px 8px; font-size:12.5px; }
 </style>
 <div class="app wide">
   <div class="header">
@@ -973,7 +981,7 @@
     <div class="card">
       <div class="card-h">Life Pillars</div>
       <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Inside each pillar, a task can also have an <b>Area</b> it builds toward, like Health or Income. Tap a pillar to see its tasks. Weekly hours are set on the Week tab’s Plan my week card.</div>
-      <div style="margin-top:8px;"><button class="link-btn" data-aedit>Edit areas</button></div>
+      <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;"><button class="btn btn-sm" data-suggest>✨ Suggest areas for my tasks</button><button class="link-btn" data-aedit>Edit areas</button></div>
     </div>
     <div class="card" id="p-convert" hidden></div>
     <div id="p-list"></div>
@@ -2443,6 +2451,45 @@ function areasModal(){
 }
 document.addEventListener('click',e=>{ if(e.target.closest('[data-aedit]')) areasModal(); });
 
+/* ---------- Suggest areas: proposes an area for each task from its name, room and pillar; you review, then save ---------- */
+function areaFind(re){ const a=areaList().find(x=>re.test(x.name)); return a?a.k:null; }
+function suggestArea(it){
+  const n=(it.name||'').toLowerCase(), q=qOf(it), zg=zoneGuess(it);
+  const A={ house:areaFind(/house|home/i), income:areaFind(/income|wealth|money/i), job:areaFind(/job|career|work/i), health:areaFind(/health/i),
+            skills:areaFind(/skill/i), fella:areaFind(/fella|love|partner|relationship/i), people:areaFind(/people|service|family|friend/i), mind:areaFind(/mind|calm|emotion|steady/i) };
+  const pick=(...ks)=>{ for(const k of ks) if(A[k]) return A[k]; return null; };
+  const roomPrefix=/^\s*[^-–:]{2,30}?\s*[-–:]\s+\S/.test(it.name||'');
+  if(/\b(budget|bills?|invest|investments?|stocks?|tax(es)?|bank|finance|money|real estate|rental|pet care business|retire|savings?)\b/.test(n)) return pick('income');
+  if(/\b(job|jobs|resume|interview|career|linkedin|apply|applications?)\b/.test(n)) return pick('job');
+  if(/\b(date|dating|fella|boyfriend|romance)\b/.test(n)) return pick('fella');
+  if(/\b(meditat\w*|journal\w*|therapy|mindful\w*|reflect\w*|breath\w*|search for meaning)\b/.test(n)) return pick('mind');
+  if(/\b(volunteer|shelter|mom|dad|family|friends?|visit|birthday|call|kate|heather|thad|neighbor|church|serve|service)\b/.test(n)) return pick('people');
+  if(/\b(exercise|workout|gym|walk|hike|swim\w*|stretch\w*|yoga|strength|balance|meals?|grocer\w*|nutrition|doctor|dentist|teeth|sleep|foot care|neck)\b/.test(n)) return pick('health');
+  if(!roomPrefix && /\b(paint|painting|draw|drawing|piano|music|spanish|learn|class|course|practice|decorat\w*|cook through|sew\w*|craft)\b/.test(n)) return pick('skills');
+  if(q==='maintain' && zg!=='-') return pick('house');
+  if(roomPrefix || /\b(clean|repair|fix|replace|install|garage|yard|lawn|mow|trim|gutters?|windows?|floor\w*|curtains?|shelves|fence|porch|stairs|roof|paint)\b/.test(n)) return pick('house');
+  return null;
+}
+function suggestModal(){
+  const list=Object.entries(items).filter(([id,it])=>!it.archived && it.cat!=='Work').map(([id,it])=>({id,it,cur:aOf(it),own:!!(it.area&&areaBy(it.area)),sug:suggestArea(it)}))
+    .filter(x=>!x.own || (x.sug && x.sug!==x.cur));
+  list.sort((a,b)=>(a.sug||'~').localeCompare(b.sug||'~')||a.it.name.localeCompare(b.it.name));
+  const opts=sel=>`<option value="">No area</option>`+areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===sel?'selected':''}>${a.icon} ${esc(a.name)}</option>`).join('');
+  openModal(`<h3>Suggested areas</h3><div class="muted" style="margin-bottom:10px;">A best guess for each task, from its name, room and pillar. Change any you disagree with, then save. Tasks you’ve already set yourself only show up here if the guess is different.</div>
+    <div class="pick-list sg-list">${list.length?list.map(x=>`<div class="sg-row"><div class="sg-name">${esc(x.it.name)}<small>now: ${x.cur?areaBy(x.cur).icon+' '+esc(areaBy(x.cur).name)+(x.own?'':' (from old goal)'):'no area'}</small></div>
+      <select data-sg="${esc(x.id)}">${opts(x.sug||x.cur||'')}</select></div>`).join(''):'<div class="empty">Every task already has the area I’d suggest.</div>'}</div>
+    <div class="m-actions"><span class="spacer"></span><button class="btn ghost" data-x>Cancel</button>${list.length?`<button class="btn" data-ok>Save ${list.length} areas</button>`:''}</div>`, m=>{
+    m.querySelector('[data-x]').onclick=closeModal;
+    const ok=m.querySelector('[data-ok]'); if(ok) ok.onclick=()=>{ const changed=[];
+      m.querySelectorAll('[data-sg]').forEach(sel=>{ const id=sel.dataset.sg, it=items[id]; if(!it) return; const v=sel.value; if(v!==(it.area||'')) changed.push([id,{...it, area:v}]); });
+      closeModal(); changed.forEach(([id,d])=>{ items[id]=d; }); render();
+      changed.forEach(([id,d])=>write('items/'+id,()=>db.doc('items/'+id).set(d)));
+      toast(changed.length?'Saved '+changed.length+' areas':'Nothing changed');
+    };
+  });
+}
+document.addEventListener('click',e=>{ if(e.target.closest('[data-suggest]')) suggestModal(); });
+
 /* ---------- Maintain planner: every Maintain task by zone, and you pick what goes in a week ----------
    item.zone = 'House' | 'House/Kitchen' | 'Yard' | ...      (blank = a guess from the task's name)
    settings/zones = {list:[{name:'House', subs:['Kitchen',...]}, {name:'Yard', subs:[]}]}  */
@@ -2562,7 +2609,8 @@ function pillarByArea(list){
 document.addEventListener('change',e=>{ const g=e.target.closest('[data-garea]'); if(!g) return; const gm={...(qSettings.goalAreaMap||{})}; if(g.value) gm[g.dataset.garea]=g.value; else delete gm[g.dataset.garea];
   qSettings={...qSettings, goalAreaMap:gm}; render(); if(db) write('settings/quarters',()=>db.doc('settings/quarters').set(qSettings)); });
 document.addEventListener('change',e=>{ const s=e.target.closest('[data-aselect]'); if(!s) return; const id=s.dataset.aselect; saveItem(id,{...items[id],area:s.value||''}); toast(s.value?items[id].name+' → '+areaBy(s.value).name:items[id].name+': no area'); });
-const openPillars=new Set(); let pcShow=false;
+const openPillars=new Set();
+let pcOpen=(()=>{ try{ const v=localStorage.getItem('the-hours:oldgoals-open'); return v==null?null:v==='1'; }catch(e){ return null; } })();   // null = open only while some still need a pillar
 function renderPillars(){
   const year=new Date().getFullYear(), live=Object.entries(items).filter(([id,it])=>!it.archived);
   const yh={}, cnt={}; QUARTERS.forEach(q=>{ yh[q.k]=0; cnt[q.k]=[]; });
@@ -2574,9 +2622,11 @@ function renderPillars(){
   conv.hidden=!gl.length;
   if(gl.length){
     const todo=gl.filter(([gid])=>!QK[gm[gid]]).length;
-    if(!todo && !pcShow){ conv.innerHTML=`<div class="pc-done">Your old life goals are all sorted into pillars. <button class="link-btn" data-pcshow>Review</button></div>`; }
+    const open = pcOpen==null ? todo>0 : pcOpen;
+    const head=`<button type="button" class="pc-toggle" data-pctoggle aria-expanded="${open}"><span class="card-h">Your old life goals <span class="eyebrow">${todo?todo+' to sort':'all sorted'}</span></span><span class="fold-chev">▾</span></button>`;
+    if(!open){ conv.innerHTML=head; }
     else {
-    conv.innerHTML=`<div class="card-h">Your old life goals <span class="eyebrow">${todo?todo+' to sort':'all sorted'}</span></div>
+    conv.innerHTML=head+`
       <div class="muted" style="margin:2px 0 10px;">Pick the pillar each old goal belongs to, and the area if it has one. Its tasks, and the hours they’ve logged in ${year}, then count toward that pillar. A task you’ve set a pillar on yourself keeps its own.</div>
       ${gl.map(([gid,g])=>{ const n=Object.values(items).filter(it=>it.goal===gid).length, h=Object.values(items).filter(it=>it.goal===gid).reduce((s,it)=>s+yearHoursFor(it,year),0);
         const ga=(qSettings.goalAreaMap||{})[gid]||'';
@@ -2595,7 +2645,8 @@ function renderPillars(){
     </div>`; }).join('');
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-pcshow]')){ pcShow=true; renderPillars(); return; }
+  if(e.target.closest('[data-pctoggle]')){ const gl=goalList(), gm=qGoalMap(), todo=gl.filter(([gid])=>!QK[gm[gid]]).length; const cur=pcOpen==null?todo>0:pcOpen;
+    pcOpen=!cur; try{ localStorage.setItem('the-hours:oldgoals-open',pcOpen?'1':'0'); }catch(err){} renderPillars(); return; }
   const t=e.target.closest('[data-ptoggle]'); if(t){ const k=t.dataset.ptoggle; openPillars.has(k)?openPillars.delete(k):openPillars.add(k); renderPillars(); return; }
   const g=e.target.closest('[data-gmap]'); if(g){ const gid=g.dataset.gmap, p=g.dataset.p, gm={...qGoalMap()};
     gm[gid]=p; qSettings={...qSettings, goalMap:gm}; render(); if(db) write('settings/quarters',()=>db.doc('settings/quarters').set(qSettings));
