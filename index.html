@@ -1181,7 +1181,7 @@ function routinesByDay(start){
   return {work, rt};
 }
 function routinesMin(){
-  const {work,rt}=routinesByDay(), sum=a=>a.reduce((x,y)=>x+y,0);
+  const {work,rt}=routinesByDay(viewWs), sum=a=>a.reduce((x,y)=>x+y,0);
   return {work:sum(work), routines:sum(rt)};
 }
 /* a task and a calendar event with the same name count once: the task wins, since it carries a goal */
@@ -3122,14 +3122,14 @@ function renderRoutines(){
     return `<div class="routine ${it.paused?'paused':''}">
       <div class="r-top">
         <div class="r-main"><div class="row-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</div>
-          <div class="row-meta">${qq?QK[qq].icon+' '+QK[qq].name:''}${isWork?' · work':''}${rWeekChanged(ws,id)?' · <b class="r-wk-note">this week: '+[0,1,2,3,4,5,6].filter(i=>rDayVal(it,i,ws,id)).map(i=>DAYN[i]+' '+(+(rDayVal(it,i,ws,id)/60).toFixed(2))).join(' · ')+' h</b>':''}${p.months.length?' · '+esc(p.months.map(m=>MONTH_FULL[m]).join(', '))+' only':''}${it.paused?' · paused':' · '+h1(weekly)+' h / week'}</div></div>
+          <div class="row-meta">${qq?QK[qq].icon+' '+QK[qq].name:''}${isWork?' · work':''}${rWeekChanged(viewWs,id)?' · <b class="r-wk-note">'+(viewWs===ws?'this week':'week of '+fmt(viewWs))+': '+[0,1,2,3,4,5,6].filter(i=>rDayVal(it,i,viewWs,id)).map(i=>DAYN[i]+' '+(+(rDayVal(it,i,viewWs,id)/60).toFixed(2))).join(' · ')+' h</b>':''}${p.months.length?' · '+esc(p.months.map(m=>MONTH_FULL[m]).join(', '))+' only':''}${it.paused?' · paused':' · '+h1(weekly)+' h / week'}</div></div>
         ${byDay?`<span class="r-varies">${h1(weekly)} h / week</span>`:`<label class="r-min"><input type="number" min="0" step="5" value="${it.min??''}" data-rmin="${esc(id)}" aria-label="Minutes per day for ${esc(it.name)}"><span>min</span></label>`}
       </div>
       <div class="r-bottom">
         <div class="r-days" role="group" aria-label="Days for ${esc(it.name)}">${DAYN.map((d,i)=>`<button class="r-day ${wd.includes(i)?'on':''}" data-rday="${esc(id)}" data-i="${i}" aria-pressed="${wd.includes(i)}">${d[0]}${d==='Thu'?'h':d==='Sun'?'u':''}</button>`).join('')}</div>
         <div class="r-actions">
           ${`<select class="r-pillar" data-rpillar="${esc(id)}" aria-label="Life Pillar for ${esc(it.name)}">${QUARTERS.map(q=>`<option value="${q.k}" ${q.k===qq?'selected':''}>${q.icon} ${q.name}</option>`).join('')}</select>`}
-          <button class="later ${rWeekChanged(ws,id)?'r-wk-on':''}" data-rweek="${esc(id)}">${rWeekChanged(ws,id)?'✎ This week':'This week only'}</button>
+          <button class="later ${rWeekChanged(viewWs,id)?'r-wk-on':''}" data-rweek="${esc(id)}">${rWeekChanged(viewWs,id)?'✎ '+(viewWs===ws?'This week':'Week of '+fmt(viewWs)):(viewWs===ws?'This week only':'Week of '+fmt(viewWs)+' only')}</button>
           <button class="later" data-rbyday="${esc(id)}">${byDay?'Same every day':'Hours by day'}</button>
           <button class="later" data-rpause="${esc(id)}">${it.paused?'Resume':'Pause'}</button>
           <button class="icon-btn" data-edit="${esc(id)}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -3160,7 +3160,7 @@ function weekRoutineModal(id, wk){
   });
 }
 document.addEventListener('click',e=>{
-  const w=e.target.closest('[data-rweek]'); if(w){ weekRoutineModal(w.dataset.rweek, ws); return; }
+  const w=e.target.closest('[data-rweek]'); if(w){ weekRoutineModal(w.dataset.rweek, viewWs); return; }
   const fx=e.target.closest('button.day-fixed'); if(fx && !isPhone()){ const wid=Object.entries(items).find(([id,it])=>kind(it)==='routine'&&it.cat==='Work'&&!it.paused); if(wid) weekRoutineModal(wid[0], viewWs); return; }
   const b=e.target.closest('[data-rbyday]'); if(!b) return; const id=b.dataset.rbyday, it=items[id];
   if(Array.isArray(it.dayMin)){ const c={...it}; delete c.dayMin; saveItem(id,c); toast('Same length every day'); }
