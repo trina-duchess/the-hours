@@ -745,6 +745,10 @@
   .pl-stats { display:flex; gap:16px; flex-wrap:wrap; margin-left:auto; font-size:12.5px; color:var(--ink-faded); }
   .pl-stats b { font-family:var(--f-mono); font-weight:500; color:var(--ink); }
   .pl-tasks { margin-top:12px; border-top:1px solid var(--line); max-height:60vh; overflow-y:auto; }
+  .t-pill { border-left:4px solid var(--qc); padding-left:10px !important; }
+  .t-zone { display:flex; align-items:baseline; gap:8px; width:100%; background:none; border:none; border-bottom:1px dotted var(--line); padding:9px 0 7px 16px; font:inherit; font-size:13px; font-weight:500; color:var(--ink-soft); text-align:left; cursor:pointer; }
+  .t-zone:hover { color:var(--accent-dark); }
+  .t-zone .fold-chev { margin-left:auto; color:var(--ink-faded); transition:transform .15s; transform:rotate(-90deg); } .t-zone[aria-expanded="true"] .fold-chev { transform:none; }
   .t-picon { font-size:14px; font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji',sans-serif; letter-spacing:0; }
   @media (max-width:640px){ .pl-head { flex-wrap:wrap; } .pl-stats { margin-left:0; width:100%; gap:10px; order:3; } .pl-head .fold-chev { margin-left:auto; } }
 </style>
@@ -1000,7 +1004,7 @@
   <section id="panel-tasks" hidden>
     <div class="card">
       <div class="card-h">All tasks</div>
-      <div class="muted" style="margin:2px 0 12px;">From your Clean Maintenance tab. Daily items count as fixed routines.</div>
+      <div class="muted" style="margin:2px 0 12px;">Grouped by Life Pillar, then Area, then Zone. Daily routines are on the Routines tab, and events on the Events tab.</div>
       <div class="tools">
         <div class="field"><label class="field-label" for="t-search">Search</label><input id="t-search" type="search"></div>
         <button class="btn" id="t-add">Add task</button>
@@ -1216,7 +1220,7 @@ function inWeek(id, wk){
 }
 function putInWeek(id, wk){
   const it=items[id]; if(!it) return; const k=kind(it), label=wk===ws?'this week':'next week';
-  if(!isRepeatable(it) && inWeek(id,wk)){ toast(it.name+' is already in '+label); return; }
+  if(inWeek(id,wk)){ toast(isRepeatable(it)?it.name+' is already in '+label+'. To do it again, use + Add on a day.':it.name+' is already in '+label); return; }
   const moved=k==='recurring' && wk!==ws && inWeek(id,ws);
   if(k==='recurring'){ const c={...it, due:wk}; if(weekDoc.plan[id]&&wk!==ws){ delete weekDoc.plan[id]; saveWeek(); } saveItem(id,c); }
   else setPlanIn(wk, id, null);
@@ -1234,7 +1238,8 @@ function tagLine(it){
 function renderTasks(){
   const q=document.getElementById('t-search').value.trim().toLowerCase();
   const pName=it=>{ const p=qOf(it); return p?QK[p].name:(it.cat==='Work'?'Work':'Other'); };
-  const list=Object.entries(items).filter(([id,it])=>!it.archived && (!q||it.name.toLowerCase().includes(q)||pName(it).toLowerCase().includes(q)));
+  const hay=it=>{ const a=areaBy(aOf(it)); return [it.name, pName(it), a?a.name:'', a&&areaHasZones(a.k)?zoneOf(it).replace('/',' '):''].join(' ').toLowerCase(); };
+  const list=Object.entries(items).filter(([id,it])=>!it.archived && (!q||hay(it).includes(q)));
   const label={event:'Events (fixed dates)', dated:'Dated', routine:'Daily routines (fixed hours)', recurring:'Repeating', adhoc:'Whenever / one-time'};
   const groups={}; list.forEach(x=>{ const k=kind(x[1]); (groups[k]=groups[k]||[]).push(x); });
   const row=(k,[id,it])=>{
@@ -1245,19 +1250,32 @@ function renderTasks(){
     if(it.archived) info+=' · finished';
     { const st=timeStats(it); if(st) info+=` · really ${minLabel(Math.round(st.avg))} on average`; }
     return `<div class="t-row"><div class="t-main"><div class="t-name">${esc(it.name)}</div><div class="t-meta">${info}</div>${tagLine(it)}</div>
-      ${(k==='recurring'||k==='adhoc')?['this','next'].map(w=>{ const wk=w==='this'?ws:addDays(ws,7), on=inWeek(id,wk)&&!isRepeatable(it);
+      ${(k==='recurring'||k==='adhoc')?['this','next'].map(w=>{ const wk=w==='this'?ws:addDays(ws,7), on=inWeek(id,wk);
         return `<button class="wk-btn ${on?'on':''}" data-putwk="${w}" data-id="${esc(id)}" aria-label="Add ${esc(it.name)} to ${w} week">${on?'✓ ':'+ '}${w==='this'?'This week':'Next week'}</button>`; }).join(''):''}
       <button class="icon-btn" data-edit="${esc(id)}" aria-label="Edit ${esc(it.name)}">✎</button></div>`;
   };
-  const searching=!!q, gOpen=k=>searching||!tFold.closedGroups.includes(k), cOpen=key=>searching||tFold.openCats.includes(key);
-  const html=['recurring','adhoc','dated'].filter(k=>groups[k]).map(k=>{
-    const cats={}; groups[k].forEach(x=>{ const p=pName(x[1]); (cats[p]=cats[p]||[]).push(x); });
-    const order=[...QUARTERS.map(q=>q.name),'Work','Other'];
-    const go=gOpen(k);
-    return `<div class="t-group ${go?'':'folded'}"><button type="button" class="t-group-h fold-h" data-tgroup="${k}" aria-expanded="${go}">${label[k]} <span class="eyebrow">${groups[k].length}</span><span class="fold-chev">▾</span></button>`+
-      (go?Object.keys(cats).sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(c=>{ const key=k+'|'+c, co=cOpen(key), Q=QUARTERS.find(q=>q.name===c);
-        return `<button type="button" class="group-label t-cat fold-h" data-tcat="${esc(key)}" aria-expanded="${co}">${Q?`<span class="t-picon">${Q.icon}</span>`:'<span class="dot" style="background:var(--c-Work)"></span>'}${esc(c)} · ${cats[c].length}<span class="fold-chev">▾</span></button>`+
-        (co?cats[c].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(x=>row(k,x)).join(''):''); }).join(''):'')+'</div>';
+  // Pillar → Area → Zone (zones only for areas that use them)
+  const searching=!!q, pOpen=k=>searching||!tFold.closedGroups.includes(k), xOpen=k=>searching||tFold.openCats.includes(k);
+  const shown=list.filter(([id,it])=>['recurring','adhoc','dated'].includes(kind(it)) && it.cat!=='Work');
+  const byAlpha=(a,b)=>a[1].name.localeCompare(b[1].name);
+  const count=n=>`<span class="eyebrow">${n}</span>`;
+  const zoneOrder=[]; zoneList().forEach(z=>{ zoneOrder.push(z.name); (z.subs||[]).forEach(sn=>zoneOrder.push(z.name+'/'+sn)); });
+  const html=QUARTERS.map(Q=>{ const inP=shown.filter(([,it])=>qOf(it)===Q.k); if(!inP.length) return ''; const pk='p:'+Q.k, po=pOpen(pk);
+    const byA={}; inP.forEach(x=>{ const a=aOf(x[1])||''; (byA[a]=byA[a]||[]).push(x); });
+    const aKeys=[...areaList().map(a=>a.k).filter(k=>byA[k]), ...(byA['']?['']:[])];
+    return `<div class="t-group ${po?'':'folded'}" style="--qc:${Q.c}"><button type="button" class="t-group-h fold-h t-pill" data-tgroup="${pk}" aria-expanded="${po}"><span class="t-picon">${Q.icon}</span>${Q.name} ${count(inP.length)}<span class="fold-chev">▾</span></button>`+
+      (po?aKeys.map(ak=>{ const A=areaBy(ak), L=byA[ak], key='a:'+Q.k+'|'+ak, ao=xOpen(key);
+        let inner='';
+        if(ao){
+          if(ak && areaHasZones(ak)){
+            const byZ={}; L.forEach(x=>{ const z=zoneOf(x[1]); (byZ[z]=byZ[z]||[]).push(x); });
+            const zk=Object.keys(byZ).sort((a,b)=>{ const ia=a==='-'?1e9:(zoneOrder.indexOf(a)<0?5e8:zoneOrder.indexOf(a)), ib=b==='-'?1e9:(zoneOrder.indexOf(b)<0?5e8:zoneOrder.indexOf(b)); return ia-ib||a.localeCompare(b); });
+            inner=zk.map(z=>{ const zkey='z:'+Q.k+'|'+ak+'|'+z, zo=xOpen(zkey);
+              return `<button type="button" class="t-zone fold-h" data-tcat="${esc(zkey)}" aria-expanded="${zo}">⌂ ${esc(z==='-'?NO_ZONE:z.replace('/',' › '))} ${count(byZ[z].length)}<span class="fold-chev">▾</span></button>`+
+                (zo?byZ[z].sort(byAlpha).map(x=>row(kind(x[1]),x)).join(''):''); }).join('');
+          } else inner=L.sort(byAlpha).map(x=>row(kind(x[1]),x)).join('');
+        }
+        return `<button type="button" class="group-label t-cat fold-h" data-tcat="${esc(key)}" aria-expanded="${ao}">${A?A.icon+' '+esc(A.name):'No area yet'} · ${L.length}<span class="fold-chev">▾</span></button>`+inner; }).join(''):'')+'</div>';
   }).join('');
   document.getElementById('t-list').innerHTML = html ? `<div class="fold-all">${searching?'<span class="muted">Showing every match</span>':'<button type="button" class="link-btn" data-tfold="open">Open all</button> · <button type="button" class="link-btn" data-tfold="close">Close all</button>'}</div>`+html : '<div class="empty">No tasks match.</div>';
 }
@@ -1270,7 +1288,7 @@ document.getElementById('t-list').addEventListener('click',e=>{
   const c=e.target.closest('[data-tcat]'); if(c){ const k=c.dataset.tcat, i=tFold.openCats.indexOf(k); i<0?tFold.openCats.push(k):tFold.openCats.splice(i,1); saveFold(); return; }
   const a=e.target.closest('[data-tfold]'); if(a){
     if(a.dataset.tfold==='close') tFold={openCats:[],closedGroups:[]};
-    else { const all=[]; Object.values(items).forEach(it=>{ if(!it.archived){ const p=qOf(it); all.push(kind(it)+'|'+(p?QK[p].name:(it.cat==='Work'?'Work':'Other'))); } }); tFold={openCats:[...new Set(all)],closedGroups:[]}; }
+    else { const all=[]; Object.values(items).forEach(it=>{ if(it.archived) return; const p=qOf(it), a=aOf(it)||''; all.push('a:'+p+'|'+a); if(a&&areaHasZones(a)) all.push('z:'+p+'|'+a+'|'+zoneOf(it)); }); tFold={openCats:[...new Set(all)],closedGroups:[]}; }
     saveFold(); }
 });
 
