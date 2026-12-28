@@ -804,6 +804,24 @@
   .sg-name { flex:1; min-width:0; font-weight:500; overflow-wrap:anywhere; } .sg-name small { display:block; font-weight:400; font-size:11.5px; color:var(--ink-faded); }
   .sg-row select { width:auto; max-width:48%; min-height:34px; padding:4px 8px; font-size:12.5px; }
 </style>
+<style>
+  /* Plan my week: tap a pillar to add tasks */
+  .qp-item { border-radius:10px; }
+  .qp-item.open { background:var(--bg); box-shadow:inset 0 0 0 1px var(--line); padding-bottom:8px; }
+  .qp-tap { width:100%; background:none; border:none; font:inherit; color:var(--ink); text-align:left; cursor:pointer; padding:4px 6px; border-radius:10px; grid-template-columns:150px minmax(80px,1fr) 70px 110px !important; }
+  .qp-tap:hover { background:var(--bg); }
+  .qp-add { font-size:12.5px; color:var(--accent-dark); text-align:right; white-space:nowrap; }
+  .wp-list { margin:6px 10px 0; background:var(--paper); border:1px solid var(--line); border-radius:8px; max-height:55vh; overflow-y:auto; }
+  .wp-area, .wp-zone { display:flex; align-items:baseline; gap:8px; width:100%; background:none; border:none; border-bottom:1px solid var(--line); padding:10px 12px; font:inherit; text-align:left; cursor:pointer; color:var(--ink); }
+  .wp-area { font-weight:600; font-size:13.5px; } .wp-zone { padding-left:24px; font-size:13px; font-weight:500; color:var(--ink-soft); border-bottom-style:dotted; }
+  .wp-area:hover, .wp-zone:hover { color:var(--accent-dark); }
+  .wp-area .fold-chev, .wp-zone .fold-chev { margin-left:auto; color:var(--ink-faded); transition:transform .15s; transform:rotate(-90deg); }
+  .wp-area[aria-expanded="true"] .fold-chev, .wp-zone[aria-expanded="true"] .fold-chev { transform:none; }
+  .wp-row { display:flex; align-items:center; gap:10px; padding:7px 12px 7px 32px; border-bottom:1px dotted var(--line); }
+  .wp-row.on { background:color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+  .wp-name { flex:1; min-width:0; font-weight:500; font-size:13.5px; overflow-wrap:anywhere; } .wp-name small { display:block; font-weight:400; font-size:11.5px; color:var(--ink-faded); }
+  @media (max-width:900px){ .qp-tap { grid-template-columns:minmax(0,1fr) auto !important; } .qp-tap .qp-bar { grid-column:1 / -1; order:3; } .qp-add { order:4; grid-column:1 / -1; text-align:left; } .wp-list { margin:6px 0 0; } .wp-row { padding-left:16px; } }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -985,7 +1003,7 @@
   <section id="panel-goals" hidden>
     <div class="card">
       <div class="card-h">Life Pillars</div>
-      <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Inside each pillar, a task can also have an <b>Area</b> it builds toward, like Health or Income. Tap a pillar to see its tasks. Weekly hours are set on the Week tab’s Plan my week card.</div>
+      <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Inside each pillar, a task can also have an <b>Area</b> it builds toward, like Health or Income. Tap a pillar to see its tasks.</div>
       <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;"><button class="btn btn-sm" data-suggest>✨ Suggest areas for my tasks</button><button class="link-btn" data-aedit>Edit areas</button></div>
     </div>
     <div class="card" id="p-chart"></div>
@@ -2092,7 +2110,7 @@ function addEventModal(day, pre){
       const due=dueThatWeek(m.querySelector('#ae-date2').value||day).filter(f), wl=whenever.filter(f);
       const row=([id,it],tag)=>`<div class="pick"><div class="pick-main"><div class="pick-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</div>
         <div class="row-meta">${tag}${it.min?' · '+minLabel(it.min):''}</div></div><button class="icon-btn" data-put="${esc(id)}" aria-label="Schedule ${esc(it.name)}">+</button></div>`;
-      m.querySelector('#ae-list').innerHTML=(due.length?'<div class="group-label">Due that week</div>'+due.map(x=>row(x,'due')).join(''):'')
+      m.querySelector('#ae-list').innerHTML=(due.length?'<div class="group-label">Coming up that week</div>'+due.map(x=>row(x,'repeating')).join(''):'')
         +(wl.length?'<div class="group-label">Whenever / one-time</div>'+wl.map(x=>row(x,x[1].type==='One-Time'?'one-time':'whenever')).join(''):'')
         || '<div class="empty">Nothing matches.</div>';
     };
@@ -2266,8 +2284,8 @@ function otherChip(o){
   if(o.src==='event') return eventChip(o,o.day);
   if(o.sid) return sessChip(o);
   const i=monthReg.push(o)-1, it=o.it, k=kind(it);
-  const meta=[minLabel(it.min), o.late&&!o.done?'overdue':'', o.src==='repeat'&&!o.day?'due this week':'', k==='dated'?'dated':''].filter(Boolean).join(' · ');
-  return `<button class="chip ${o.late&&!o.done?'late':''} ${o.done?'done':''} ${it.timer&&!it.timer.sid&&!o.done?'timing':''}" data-key="t:${esc(o.id)}" data-otask="${i}" title="Drag to a day, or tap for options">
+  const meta=[minLabel(it.min), k==='dated'?'dated':''].filter(Boolean).join(' · ');
+  return `<button class="chip ${o.done?'done':''} ${it.timer&&!it.timer.sid&&!o.done?'timing':''}" data-key="t:${esc(o.id)}" data-otask="${i}" title="Drag to a day, or tap for options">
     <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     ${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
 }
@@ -2289,8 +2307,8 @@ function taskChip(r){
   if(r.eventDay) return eventChip(r,r.eventDay);
   if(r.sid) return sessChip(r);
   const it=r.it, k=kind(it);
-  const meta=[minLabel(it.min), r.late&&!r.done?'overdue':'', k==='dated'?'dated':''].filter(Boolean).join(' · ');
-  return `<button class="chip ${r.late&&!r.done?'late':''} ${r.done?'done':''} ${it.timer&&!it.timer.sid?'timing':''}" data-key="t:${esc(r.id)}" data-task="${esc(r.id)}" title="Drag to another day, or tap to move">
+  const meta=[minLabel(it.min), k==='dated'?'dated':''].filter(Boolean).join(' · ');
+  return `<button class="chip ${r.done?'done':''} ${it.timer&&!it.timer.sid?'timing':''}" data-key="t:${esc(r.id)}" data-task="${esc(r.id)}" title="Drag to another day, or tap to move">
     <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     ${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
 }
@@ -2366,31 +2384,51 @@ function quarterTotals(){
     dates.forEach((d,i)=>{ if(((!p.wd.length||p.wd.includes(i))&&(!p.months.length||p.months.includes(fromISO(d).getMonth()))) || o[i]!=null){ const m=rMin(it,i,viewWs,id); T[q].plan+=m; if(isW) T[q].work+=m; if(d<todayISO()) T[q].done+=m; } }); });
   return T;
 }
+/* Plan my week: what each Life Pillar adds up to this week; tap a pillar to add its tasks to the week */
+let wpOpenQ=null; const wpOpen=new Set();
+function weekPickHTML(q, wk){
+  const list=Object.entries(items).filter(([id,it])=>!it.archived && ['recurring','adhoc'].includes(kind(it)) && it.cat!=='Work' && qOf(it)===q);
+  if(!list.length) return `<div class="empty">No ${QK[q].name} tasks yet. Add some on the Tasks tab.</div>`;
+  const byAlpha=(a,b)=>a[1].name.localeCompare(b[1].name);
+  const zoneOrder=[]; zoneList().forEach(z=>{ zoneOrder.push(z.name); (z.subs||[]).forEach(sn=>zoneOrder.push(z.name+'/'+sn)); });
+  const row=([id,it])=>{ const on=inWeek(id,wk);
+    return `<div class="wp-row ${on?'on':''}"><div class="wp-name">${esc(it.name)}<small>${it.min?minLabel(it.min):'no time set'}${it.freq&&it.freq!=='Ad Hoc'?' · '+esc(it.freq):''}</small></div>
+      <button class="wk-btn ${on?'on':''}" data-wpick="${esc(id)}">${on?'✓ In':'+ Add'}</button></div>`; };
+  const byA={}; list.forEach(x=>{ const a=aOf(x[1])||''; (byA[a]=byA[a]||[]).push(x); });
+  const aKeys=[...areaList().map(a=>a.k).filter(k=>byA[k]), ...(byA['']?['']:[])];
+  return aKeys.map(ak=>{ const A=areaBy(ak), L=byA[ak], key='a|'+q+'|'+ak, open=wpOpen.has(key), picked=L.filter(([id])=>inWeek(id,wk)).length;
+    let inner='';
+    if(open){
+      if(ak && areaHasZones(ak)){
+        const byZ={}; L.forEach(x=>{ const z=zoneOf(x[1]); (byZ[z]=byZ[z]||[]).push(x); });
+        const zk=Object.keys(byZ).sort((x,y)=>{ const ix=x==='-'?1e9:(zoneOrder.indexOf(x)<0?5e8:zoneOrder.indexOf(x)), iy=y==='-'?1e9:(zoneOrder.indexOf(y)<0?5e8:zoneOrder.indexOf(y)); return ix-iy||x.localeCompare(y); });
+        inner=zk.map(z=>{ const zkey='z|'+q+'|'+ak+'|'+z, zo=wpOpen.has(zkey), zp=byZ[z].filter(([id])=>inWeek(id,wk)).length;
+          return `<button type="button" class="wp-zone" data-wpfold="${esc(zkey)}" aria-expanded="${zo}">⌂ ${esc(z==='-'?NO_ZONE:z.replace('/',' › '))} <span class="eyebrow">${byZ[z].length}${zp?' · '+zp+' in':''}</span><span class="fold-chev">▾</span></button>`+(zo?byZ[z].sort(byAlpha).map(row).join(''):''); }).join('');
+      } else inner=L.sort(byAlpha).map(row).join('');
+    }
+    return `<button type="button" class="wp-area" data-wpfold="${esc(key)}" aria-expanded="${open}">${A?A.icon+' '+esc(A.name):'No area yet'} <span class="eyebrow">${L.length}${picked?' · '+picked+' in':''}</span><span class="fold-chev">▾</span></button>`+inner; }).join('');
+}
 function renderPlanCard(){
   const el=document.getElementById('cv-plan-card'); if(!el) return;
-  const T=quarterTotals(), plan=planFor(viewWs), here=viewWs===ws, past=viewWe()<todayISO();
-  const anchorsSet=Object.keys(plan.anchors||{}).filter(q=>q!=='maintain'&&items[plan.anchors[q]]).length;
-  const guessed=Object.values(items).filter(it=>!it.archived&&qIsGuess(it)).length;
-  const short=QUARTERS.filter(q=>{ const a=(qSettings.allow[q.k]||0)*60; return q.k!=='maintain' && a && ((past?T[q.k].done:T[q.k].plan)-T[q.k].work) < a*0.6; });
-  const capHit=(qSettings.allow.maintain||0)*60 && (T.maintain.plan-T.maintain.work)>(qSettings.allow.maintain||0)*60;
-  el.innerHTML=`<div class="qp-head"><div class="card-h">${past?'How the week went':'Plan my week'} <span class="eyebrow">${anchorsSet} of 4 anchors</span></div>
-      <button class="link-btn" data-qallow>Set hours</button></div>
-    <div class="muted" style="margin:2px 0 12px;">${past?'What each Life Pillar got, against the hours you wanted.':'Hours planned in each Life Pillar against what you want, and one anchor for each: the thing that makes the week count there.'}</div>
-    <div class="qp-rows">${QUARTERS.map(q=>{ const t=T[q.k], allow=(qSettings.allow[q.k]||0)*60+t.work, max=Math.max(allow,t.plan,1)*1.08;
-      const aId=(plan.anchors||{})[q.k], a=aId&&items[aId];
-      return `<div class="qp-row" style="--qc:${q.c}">
-        <div class="qp-name"><span class="qp-icon">${q.icon}</span><div><b>${q.name}</b><small>${t.work?`incl. ${h1(t.work)} h work`:q.tip}</small></div></div>
-        <div class="qp-bar" title="${h1(t.done)} h done · ${h1(t.plan)} h planned · want ${h1(allow)} h${t.work?` (incl. ${h1(t.work)} h work)`:''}"><span class="qp-plan" style="width:${(t.plan/max*100).toFixed(1)}%"></span><span class="qp-done" style="width:${(t.done/max*100).toFixed(1)}%"></span>${allow?`<span class="qp-goal" style="left:${(allow/max*100).toFixed(1)}%"></span>`:''}</div>
-        <div class="qp-num ${q.k==='maintain'?(allow&&t.plan>allow?'low':''):(allow&&(t.plan-t.work)<(allow-t.work)*0.6?'low':'')}">${h1(t.plan)}<small> / ${h1(allow)} h</small></div>
-        ${q.k==='maintain'?`<button class="qp-anchor set" data-openplanner>Plan Maintain →</button>`:`<button class="qp-anchor ${a?'set':''}" data-qanchor="${q.k}">${a?`★ ${esc(a.name)}`:(past?'No anchor':'+ Anchor')}</button>`}
-      </div>`; }).join('')}</div>
-    <div class="qp-foot">${capHit?`<span class="qp-warn">🧹 Maintain is over its cap. Push a chore to next week.</span>`:''}${short.length?`<span class="qp-warn">${past?'Got shortchanged':'Running light'}: ${short.map(q=>q.icon+' '+q.name).join(', ')}</span>`:(capHit?'':'<span class="qp-ok">Every pillar is getting its time.</span>')}
-      ${guessed?`<button class="link-btn" data-qsort>${guessed} task${guessed>1?'s':''} still guessed · sort them</button>`:''}</div>`;
+  const T=quarterTotals(), past=viewWe()<todayISO(), canAdd=!past;
+  const total=QUARTERS.reduce((s,q)=>s+T[q.k].plan,0), max=Math.max(1,...QUARTERS.map(q=>T[q.k].plan));
+  el.innerHTML=`<div class="qp-head"><div class="card-h">${past?'How the week went':'Plan my week'} <span class="eyebrow">${h1(total)} h across your pillars</span></div></div>
+    <div class="muted" style="margin:2px 0 12px;">${past?'What each Life Pillar added up to that week.':'What each Life Pillar adds up to this week. Tap a pillar to add its tasks; they land in “Not on a day yet,” ready to drag onto a day.'}</div>
+    <div class="qp-rows">${QUARTERS.map(q=>{ const t=T[q.k], open=canAdd && wpOpenQ===q.k;
+      return `<div class="qp-item ${open?'open':''}" style="--qc:${q.c}">
+        <button type="button" class="qp-row qp-tap" ${canAdd?`data-wpq="${q.k}" aria-expanded="${open}"`:''}>
+          <span class="qp-name"><span class="qp-icon">${q.icon}</span><span><b>${q.name}</b><small>${t.work?`incl. ${h1(t.work)} h work`:q.tip}</small></span></span>
+          <span class="qp-bar" title="${h1(t.done)} h done · ${h1(t.plan)} h this week"><span class="qp-plan" style="width:${(t.plan/max*100).toFixed(1)}%"></span><span class="qp-done" style="width:${(t.done/max*100).toFixed(1)}%"></span></span>
+          <span class="qp-num">${h1(t.plan)}<small> h</small></span>
+          ${canAdd?`<span class="qp-add">${open?'Close':'+ Add tasks'}</span>`:'<span></span>'}
+        </button>
+        ${open?`<div class="wp-list">${weekPickHTML(q.k, viewWs)}</div>`:''}
+      </div>`; }).join('')}</div>`;
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest('[data-qallow]')) return allowModal();
-  if(e.target.closest('[data-qsort]')) return sortModal();
-  const an=e.target.closest('[data-qanchor]'); if(an) return anchorModal(an.dataset.qanchor);
+  const q=e.target.closest('[data-wpq]'); if(q){ wpOpenQ = wpOpenQ===q.dataset.wpq ? null : q.dataset.wpq; renderPlanCard(); return; }
+  const fd=e.target.closest('[data-wpfold]'); if(fd){ const k=fd.dataset.wpfold; wpOpen.has(k)?wpOpen.delete(k):wpOpen.add(k); renderPlanCard(); return; }
+  const pk=e.target.closest('[data-wpick]'); if(pk){ e.stopPropagation(); const id=pk.dataset.wpick; if(inWeek(id,viewWs)) takeOut(id,viewWs); else putInWeek(id,viewWs); return; }
 });
 function allowModal(){
   openModal(`<h3>Hours you want each week</h3><div class="muted" style="margin-bottom:12px;">A target for each Life Pillar, not counting work, which is added on top automatically. Maintain is a cap for chores and errands: when it's used up, the rest waits.</div>
@@ -2565,8 +2603,7 @@ function plannerHTML(){
   return `<div class="mp">
     <div class="mp-top">
       <div class="seg mp-seg"><button class="seg-b ${planWk==='this'?'on':''}" data-pwk="this">This week</button><button class="seg-b ${planWk==='next'?'on':''}" data-pwk="next">Next week</button></div>
-      <div class="mp-meter ${over?'over':''}"><div class="mp-mnum"><b>${h1(mins)}</b> of ${h1(cap)} h picked <span class="muted">· week of ${fmt(wk)}</span></div>
-        <div class="qp-bar" style="--qc:var(--c-Other)"><span class="qp-plan" style="width:${cap?Math.min(100,mins/cap*100):0}%"></span></div></div>
+      <div class="mp-meter"><div class="mp-mnum"><b>${h1(mins)}</b> h picked <span class="muted">· week of ${fmt(wk)}</span></div></div>
     </div>
     <div class="muted mp-tip">Pick what you’d like to get to. Picked tasks wait in that week’s “Not on a day yet” for you to give them a day. Repeating tasks still come around on their own; tap ✓ In to move one to the following week.</div>
     ${zones.map(section).join('')}
@@ -2666,7 +2703,7 @@ function renderPillars(){
     return `<div class="card pl-card" style="--qc:${q.c}">
       <button type="button" class="pl-head" data-ptoggle="${q.k}" aria-expanded="${open}"><span class="qp-icon">${q.icon}</span>
         <span class="pl-title"><b>${q.name}</b><small>${q.tip}</small></span>
-        <span class="pl-stats"><span><b>${h1(((qSettings.allow||{})[q.k]||0)*60)}</b> h / week wanted${q.k==='maintain'?' + work':''}</span><span><b>${Math.round(yh[q.k]).toLocaleString()}</b> h in ${year}</span><span><b>${list.length}</b> task${list.length===1?'':'s'}${guessed?` · ${guessed} guessed`:''}</span></span>
+        <span class="pl-stats"><span><b>${Math.round(yh[q.k]).toLocaleString()}</b> h in ${year}</span><span><b>${list.length}</b> task${list.length===1?'':'s'}${guessed?` · ${guessed} guessed`:''}</span></span>
         <span class="fold-chev">▾</span></button>
       ${open&&q.k==='maintain'?plannerHTML():''}${open&&q.k!=='maintain'?`<div class="pl-tasks">${list.length?pillarByArea(list):'<div class="empty">Nothing here yet.</div>'}</div>`:''}
     </div>`; }).join('');
@@ -2864,7 +2901,7 @@ function addToDayModal(day){
       const q=m.querySelector('#m-q').value.trim().toLowerCase(), f=it=>!q||it.name.toLowerCase().includes(q)||it.cat.toLowerCase().includes(q);
       const a=unplanned.filter(r=>f(r.it)&&!weekDoc.plan[r.id]), b=whenever.filter(([id,it])=>f(it)&&!weekDoc.plan[id]&&!a.some(r=>r.id===id));
       m.querySelector('#m-list').innerHTML=
-        (a.length?'<div class="group-label">Due this week</div>'+a.map(r=>row(r.id,r.it,'due')).join(''):'')+
+        (a.length?'<div class="group-label">This week</div>'+a.map(r=>row(r.id,r.it,'repeating')).join(''):'')+
         (b.length?'<div class="group-label">Whenever / one-time</div>'+b.sort((x,y)=>x[1].name.localeCompare(y[1].name)).map(([id,it])=>row(id,it,it.type==='One-Time'?'one-time':'whenever')).join(''):'')||
         '<div class="empty">Nothing left to add.</div>';
     };
