@@ -1880,14 +1880,14 @@ function monthItemModal(o){
   if(o.src==='past') note=`Done on ${fmt(it.lastDone)}.`;
   const editable = o.src!=='past' && (o.src!=='repeat' || isNext);
   openModal(`<h3>${esc(it.name)}</h3>
-    <div class="muted" style="margin-bottom:14px;">${fromISO(o.day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})} · ${esc(it.cat)} · ${esc(freqText(it))} · ${esc(gname)}</div>
+    <div class="muted" style="margin-bottom:14px;">${o.day?fromISO(o.day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}):'Not on a day yet'} · ${esc(it.cat)} · ${esc(freqText(it))} · ${esc(gname)}</div>
     ${note?`<div class="muted" style="margin-bottom:12px;">${note}</div>`:''}
     ${canDone?timerBlock(id,null,o.done):''}
     ${qChips(id)}${areaChips(id)}
     ${editable?`<div class="form-grid">
       <div class="field"><label class="field-label" for="mo-date">${isNext?'Due on':'Date'}</label><input id="mo-date" type="date" value="${o.day}"></div>
       <div class="field"><label class="field-label" for="mo-min">Minutes</label><input id="mo-min" type="number" min="0" step="5" value="${it.min??''}"></div>
-    </div>`:''}
+    </div>${timeField('mo-tm', taskTime(o.day,'t:'+id))}`:''}
     ${canDone?'<div class="m-divider"></div>'+doneControl(o.done, o.day):''}
     <div class="m-actions">
       ${o.src==='plan'?'<button class="btn danger btn-sm" data-unplan>Remove from week</button>':''}
@@ -1906,6 +1906,7 @@ function monthItemModal(o){
     if(ok) ok.onclick=()=>{
       const nd=m.querySelector('#mo-date').value||o.day, mv=m.querySelector('#mo-min').value, min=mv===''?null:Math.max(0,Math.round(Number(mv)));
       closeModal();
+      applyTime(o.day||null, nd||null, 't:'+id, readTime(m,'mo-tm'));
       const cur={...items[id]}; let changed=false;
       if(min!==(cur.min??null)){ cur.min=min; changed=true; }
       if(k==='dated' && nd!==cur.date){ cur.date=nd; changed=true; }
@@ -1985,7 +1986,7 @@ function sessChip(o){
   const it=o.it;
   return `<button class="chip ${o.done?'done':''} ${it.timer&&it.timer.sid===o.sid?'timing':''}" data-key="s:${esc(o.sid)}" data-sess="${esc(o.sid)}" data-swk="${o.wk}" title="Drag to another day, or tap for options">
     <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
-    <span class="chip-meta">${esc([minLabel(it.min),'whenever'].filter(Boolean).join(' · '))}</span></button>`;
+    <span class="chip-meta">${esc([timeLabel(taskTime(o.day||o.sday,'s:'+o.sid)),minLabel(it.min),'whenever'].filter(Boolean).join(' · '))}</span></button>`;
 }
 function sessionModal(wk, sid){
   const s=weekDocFor('w'+wk).sessions[sid]; if(!s) return; const it=items[s.id]; if(!it) return;
@@ -1998,6 +1999,7 @@ function sessionModal(wk, sid){
       <div class="field"><label class="field-label" for="ss-day">Day</label><select id="ss-day"><option value="">Not on a day yet</option>${days.map((d,i)=>`<option value="${d}" ${d===s.day?'selected':''}>${DAYN[i]} · ${fmt(d)}</option>`).join('')}</select></div>
       <div class="field"><label class="field-label" for="ss-min">How long</label><select id="ss-min">${lengthOptions(it.min)}</select></div>
     </div>
+    ${timeField('ss-tm', taskTime(s.day,'s:'+sid))}
     <div class="m-divider"></div>
     <div class="done-row"><span class="muted" style="flex:1;">${s.done?'Done'+(s.day?' on '+fmt(s.day):'')+'.':'Did you get to it?'}</span>
       ${(!s.done && s.day && s.day>t)?'':`<button class="btn ${s.done?'ghost':'good'} btn-sm" data-sdone>${s.done?'Mark not done':'Mark done'}</button>`}</div>
@@ -2013,6 +2015,7 @@ function sessionModal(wk, sid){
     m.querySelector('[data-ok]').onclick=()=>{
       const day=m.querySelector('#ss-day').value||null, mv=m.querySelector('#ss-min').value, min=mv===''?null:Number(mv);
       closeModal();
+      applyTime(s.day||null, day, 's:'+sid, readTime(m,'ss-tm'));
       if(day!==(s.day||null)) updSession(wk,sid,{day});
       if(min!==(it.min??null)) saveItem(s.id,{...items[s.id],min});
       toast('Saved');
@@ -2246,26 +2249,35 @@ function routinesOn(d, i){
   }).sort((a,b)=>a[1].name.localeCompare(b[1].name));
 }
 /* the order you've arranged a day in; events default to their start time, tasks after */
+/* start time for a task or session on a day (the same times the Day view uses) */
+function taskTime(day,key){ return day ? (dayTimes(day)[key]||null) : null; }
+function timeField(pfx,t){ return `<div class="field" style="margin-top:10px;"><label class="field-label">Start time <span class="muted" style="text-transform:none;letter-spacing:0;">· optional</span></label>${timePicker(pfx,t)}</div>`; }
+function applyTime(oldDay,newDay,key,t){
+  if(oldDay && (oldDay!==newDay || !t) && dayTimes(oldDay)[key]) setDayTime(oldDay,key,null);
+  if(newDay && t && dayTimes(newDay)[key]!==t) setDayTime(newDay,key,t);
+  if(t && !newDay) toast('Pick a day to give it a start time');
+}
 function rowKey(r){ return (r.eventDay||r.src==='event') ? 'e:'+r.id : r.sid ? 's:'+r.sid : 't:'+r.id; }
 function orderDay(d, list){
   const saved=(weekDocFor('w'+mondayOf(d)).order||{})[d]||[];
   const pos=k=>{ const i=saved.indexOf(k); return i<0?9999:i; };
   const isEv=r=>!!(r.eventDay||r.src==='event');
   const base=[...list].sort((a,b)=>(isEv(a)?0:1)-(isEv(b)?0:1)||String(a.it.time||'99').localeCompare(String(b.it.time||'99'))||a.it.name.localeCompare(b.it.name));
-  const tm=r=>String(r.it.time||'99');
+  const tm=r=>String((isEv(r)?r.it.time:dayTimes(d)[rowKey(r)])||'99');
+  const isT=r=>isEv(r) || !!dayTimes(d)[rowKey(r)];
   // your saved arrangement first; anything new is placed after it
   const out=base.filter(r=>pos(rowKey(r))<9999).sort((a,b)=>pos(rowKey(a))-pos(rowKey(b)));
   base.filter(r=>pos(rowKey(r))===9999).forEach(r=>{
-    if(!isEv(r)){ out.push(r); return; }
-    // a new event goes in among the other events by its start time
+    if(!isT(r)){ out.push(r); return; }
+    // a new event or timed task goes in among the other timed ones by its start time
     let at=-1;
-    out.forEach((x,i)=>{ if(isEv(x) && tm(x)<=tm(r)) at=i; });
-    if(at<0){ const firstLater=out.findIndex(x=>isEv(x)); at=(firstLater<0?(out.findIndex(x=>!isEv(x))<0?out.length:0):firstLater)-1; }
+    out.forEach((x,i)=>{ if(isT(x) && tm(x)<=tm(r)) at=i; });
+    if(at<0){ const firstLater=out.findIndex(x=>isT(x)); at=(firstLater<0?(out.findIndex(x=>!isT(x))<0?out.length:0):firstLater)-1; }
     out.splice(at+1,0,r);
   });
   // events always read in time order: they keep their spots, but fill them earliest first
   const slots=[], evs=[];
-  out.forEach((r,i)=>{ if(isEv(r)){ slots.push(i); evs.push(r); } });
+  out.forEach((r,i)=>{ if(isT(r)){ slots.push(i); evs.push(r); } });
   evs.sort((a,b)=>tm(a).localeCompare(tm(b))||a.it.name.localeCompare(b.it.name));
   slots.forEach((s,j)=>out[s]=evs[j]);
   return out;
@@ -2284,7 +2296,7 @@ function otherChip(o){
   if(o.src==='event') return eventChip(o,o.day);
   if(o.sid) return sessChip(o);
   const i=monthReg.push(o)-1, it=o.it, k=kind(it);
-  const meta=[minLabel(it.min), k==='dated'?'dated':''].filter(Boolean).join(' · ');
+  const meta=[timeLabel(taskTime(o.day,'t:'+o.id)), minLabel(it.min), k==='dated'?'dated':''].filter(Boolean).join(' · ');
   return `<button class="chip ${o.done?'done':''} ${it.timer&&!it.timer.sid&&!o.done?'timing':''}" data-key="t:${esc(o.id)}" data-otask="${i}" title="Drag to a day, or tap for options">
     <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     ${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
@@ -2307,7 +2319,7 @@ function taskChip(r){
   if(r.eventDay) return eventChip(r,r.eventDay);
   if(r.sid) return sessChip(r);
   const it=r.it, k=kind(it);
-  const meta=[minLabel(it.min), k==='dated'?'dated':''].filter(Boolean).join(' · ');
+  const meta=[timeLabel(taskTime(taskDay(r),'t:'+r.id)), minLabel(it.min), k==='dated'?'dated':''].filter(Boolean).join(' · ');
   return `<button class="chip ${r.done?'done':''} ${it.timer&&!it.timer.sid?'timing':''}" data-key="t:${esc(r.id)}" data-task="${esc(r.id)}" title="Drag to another day, or tap to move">
     <span class="chip-name"><span class="dot" style="background:${itemColor(it)}"></span>${esc(it.name)}</span>
     ${meta?`<span class="chip-meta">${esc(meta)}</span>`:''}</button>`;
@@ -2865,6 +2877,7 @@ function taskModal(id){
       <div class="field"><label class="field-label" for="m-day">Day</label><select id="m-day">${k==='dated'?'':'<option value="">Not on a day yet</option>'}${dayOptions(cur)}</select></div>
       <div class="field"><label class="field-label" for="m-min">Minutes</label><input id="m-min" type="number" min="0" step="5" value="${it.min??''}"></div>
     </div>
+    ${timeField('m-tm', taskTime(cur,'t:'+id))}
     ${k==='recurring'?'<div class="muted" style="margin-top:8px;">Changing the minutes updates this task for future weeks too.</div>':''}
     <div class="m-divider"></div>
     ${doneControl(r.done, cur||(k==='recurring'?it.due:null))}
@@ -2884,6 +2897,7 @@ function taskModal(id){
       const min=mv===''?null:Math.max(0,Math.round(Number(mv)));
       closeModal();
       if(min!==(it.min??null)){ saveItem(id,{...items[id],min}); toast('Updated to '+(minLabel(min)||'no time set')); }
+      applyTime(cur||null, v||null, 't:'+id, readTime(m,'m-tm'));
       moveTask(id,v||null);
     };
   });
