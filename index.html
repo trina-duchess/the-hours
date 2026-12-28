@@ -646,6 +646,7 @@
   .fold-all { display:flex; justify-content:flex-end; gap:6px; font-size:12.5px; color:var(--ink-faded); margin:4px 0 -4px; }
   .link-btn { background:none; border:none; padding:2px 0; font:inherit; color:var(--accent-dark); cursor:pointer; }
   .link-btn:hover { text-decoration:underline; }
+  .fa-sep { flex:1; }
 </style>
 <style>
   /* Day view */
@@ -987,6 +988,7 @@
       <div class="muted" style="margin:2px 0 0;">The five kinds of time every task falls into. Inside each pillar, a task can also have an <b>Area</b> it builds toward, like Health or Income. Tap a pillar to see its tasks. Weekly hours are set on the Week tab’s Plan my week card.</div>
       <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;"><button class="btn btn-sm" data-suggest>✨ Suggest areas for my tasks</button><button class="link-btn" data-aedit>Edit areas</button></div>
     </div>
+    <div class="card" id="p-chart"></div>
     <div class="card" id="p-convert" hidden></div>
     <div id="p-list"></div>
     <div class="card" hidden>
@@ -1277,7 +1279,7 @@ function renderTasks(){
         }
         return `<button type="button" class="group-label t-cat fold-h" data-tcat="${esc(key)}" aria-expanded="${ao}">${A?A.icon+' '+esc(A.name):'No area yet'} · ${L.length}<span class="fold-chev">▾</span></button>`+inner; }).join(''):'')+'</div>';
   }).join('');
-  document.getElementById('t-list').innerHTML = html ? `<div class="fold-all">${searching?'<span class="muted">Showing every match</span>':'<button type="button" class="link-btn" data-tfold="open">Open all</button> · <button type="button" class="link-btn" data-tfold="close">Close all</button>'}</div>`+html : '<div class="empty">No tasks match.</div>';
+  document.getElementById('t-list').innerHTML = html ? `<div class="fold-all"><button type="button" class="link-btn" data-zedit>Edit zones</button><span class="fa-sep"></span>${searching?'<span class="muted">Showing every match</span>':'<button type="button" class="link-btn" data-tfold="open">Open all</button> · <button type="button" class="link-btn" data-tfold="close">Close all</button>'}</div>`+html : '<div class="empty">No tasks match.</div>';
 }
 /* which Tasks-tab sections are open; remembered on this device */
 const T_FOLD_KEY='the-hours:task-folds';
@@ -2565,7 +2567,6 @@ function plannerHTML(){
       <div class="seg mp-seg"><button class="seg-b ${planWk==='this'?'on':''}" data-pwk="this">This week</button><button class="seg-b ${planWk==='next'?'on':''}" data-pwk="next">Next week</button></div>
       <div class="mp-meter ${over?'over':''}"><div class="mp-mnum"><b>${h1(mins)}</b> of ${h1(cap)} h picked <span class="muted">· week of ${fmt(wk)}</span></div>
         <div class="qp-bar" style="--qc:var(--c-Other)"><span class="qp-plan" style="width:${cap?Math.min(100,mins/cap*100):0}%"></span></div></div>
-      <button class="link-btn" data-zedit>Edit zones</button>
     </div>
     <div class="muted mp-tip">Pick what you’d like to get to. Picked tasks wait in that week’s “Not on a day yet” for you to give them a day. Repeating tasks still come around on their own; tap ✓ In to move one to the following week.</div>
     ${zones.map(section).join('')}
@@ -2653,6 +2654,14 @@ function renderPillars(){
           <div class="q-chips">${QUARTERS.map(q=>`<button type="button" class="q-chip ${gm[gid]===q.k?'on':''}" data-gmap="${esc(gid)}" data-p="${q.k}" style="--qc:${q.c}">${q.icon} ${q.name}</button>`).join('')}</div></div>`; }).join('')}`;
     }
   }
+  // the chart: hours this year in each pillar
+  { const tot=QUARTERS.reduce((s,q)=>s+yh[q.k],0), max=Math.max(1,...QUARTERS.map(q=>yh[q.k]));
+    const rows=[...QUARTERS].sort((a,b)=>yh[b.k]-yh[a.k]);
+    document.getElementById('p-chart').innerHTML=`<div class="card-h">Hours by pillar <span class="eyebrow">${year}</span></div>
+      <div class="muted" style="margin:2px 0 14px;">Time your routines, tasks, events and work take across the year, in each Life Pillar.</div>
+      ${!loaded?'<div class="empty">Loading…</div>':rows.map(q=>`<div class="bar-line"><div class="bl-name">${q.icon} ${q.name}</div>
+        <div class="bl-track"><div class="bl-fill" style="width:${yh[q.k]/max*100}%;background:${q.c}"></div></div>
+        <div class="bl-val">${Math.round(yh[q.k]).toLocaleString()} h · ${tot?(yh[q.k]/tot*100).toFixed(0):0}%</div></div>`).join('')}`; }
   document.getElementById('p-list').innerHTML=QUARTERS.map(q=>{ const list=cnt[q.k].sort((a,b)=>a[1].name.localeCompare(b[1].name)), open=openPillars.has(q.k), guessed=list.filter(([,it])=>qIsGuess(it)).length;
     return `<div class="card pl-card" style="--qc:${q.c}">
       <button type="button" class="pl-head" data-ptoggle="${q.k}" aria-expanded="${open}"><span class="qp-icon">${q.icon}</span>
