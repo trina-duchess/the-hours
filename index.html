@@ -822,6 +822,23 @@
   .wp-name { flex:1; min-width:0; font-weight:500; font-size:13.5px; overflow-wrap:anywhere; } .wp-name small { display:block; font-weight:400; font-size:11.5px; color:var(--ink-faded); }
   @media (max-width:900px){ .qp-tap { grid-template-columns:minmax(0,1fr) auto !important; } .qp-tap .qp-bar { grid-column:1 / -1; order:3; } .qp-add { order:4; grid-column:1 / -1; text-align:left; } .wp-list { margin:6px 0 0; } .wp-row { padding-left:16px; } }
 </style>
+<style>
+  /* what makes up a pillar's hours: hover the number (desktop), or open the pillar (phone) */
+  .qp-num { position:relative; cursor:help; border-bottom:1px dotted var(--ink-faded); justify-self:end; }
+  .qp-pop { display:none; position:absolute; right:-8px; top:calc(100% + 8px); z-index:30; width:320px; max-height:340px; overflow-y:auto; background:var(--paper); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(40,30,10,.18); padding:10px 12px; text-align:left; font-family:var(--f-body); cursor:default; }
+  .qp-num:hover .qp-pop, .qp-num:focus .qp-pop { display:block; }
+  .qpp-head { display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faded); margin-bottom:6px; }
+  .qpp-row { display:flex; align-items:baseline; gap:10px; padding:5px 0; border-bottom:1px dotted var(--line); font-size:13px; color:var(--ink); }
+  .qpp-row:last-child { border-bottom:none; }
+  .qpp-name { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:500; } .qpp-name small { display:block; font-weight:400; font-size:11px; color:var(--ink-faded); }
+  .qpp-h { font-variant-numeric:tabular-nums; white-space:nowrap; font-size:12.5px; }
+  .qpp-empty { font-size:13px; color:var(--ink-faded); }
+  .qp-what { margin:6px 10px 0; background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  .qp-what summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--accent-dark); }
+  .qp-what .qpp-list { margin-top:6px; }
+  @media (hover:hover) and (pointer:fine){ .qp-what { display:none; } }
+  @media (max-width:900px){ .qp-pop { display:none !important; } .qp-num { border-bottom:none; cursor:inherit; } .qp-what { margin:6px 0 0; display:block; } }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -2387,13 +2404,15 @@ function setAnchor(wk, q, id){
 }
 /* hours planned and done in each quarter for the week on screen */
 function quarterTotals(){
-  const rows=viewRows(), T={}; QUARTERS.forEach(q=>T[q.k]={plan:0,done:0,n:0,guessed:0,work:0});
-  rows.forEach(r=>{ const q=qOf(r.it); if(!q||!T[q]) return; const m=r.it.min||0; T[q].plan+=m; T[q].n++; if(r.done) T[q].done+=m; if(qIsGuess(r.it)) T[q].guessed++; });
+  const rows=viewRows(), T={}; QUARTERS.forEach(q=>T[q.k]={plan:0,done:0,n:0,guessed:0,work:0,parts:{}});
+  const part=(q,id,it,m,done,tag)=>{ const P=T[q].parts[id]=T[q].parts[id]||{name:it.name,min:0,done:0,n:0,tag}; P.min+=m; P.n++; if(done) P.done+=m; };
+  rows.forEach(r=>{ const q=qOf(r.it); if(!q||!T[q]) return; const m=r.it.min||0; T[q].plan+=m; T[q].n++; if(r.done) T[q].done+=m; if(qIsGuess(r.it)) T[q].guessed++;
+    part(q,r.id,r.it,m,r.done, kind(r.it)==='event'?'event':'task'); });
   // daily routines (not work) count too, on each day they happen
   const dates=weekDates(viewWs);
   Object.entries(items).forEach(([id,it])=>{ if(kind(it)!=='routine'||it.paused) return; const q=qOf(it); if(!T[q]) return; const isW=it.cat==='Work';
     const p=parseDays(it.days), o=((plansAll['w'+viewWs]||{}).rmins||{})[id]||{};
-    dates.forEach((d,i)=>{ if(((!p.wd.length||p.wd.includes(i))&&(!p.months.length||p.months.includes(fromISO(d).getMonth()))) || o[i]!=null){ const m=rMin(it,i,viewWs,id); T[q].plan+=m; if(isW) T[q].work+=m; if(d<todayISO()) T[q].done+=m; } }); });
+    dates.forEach((d,i)=>{ if(((!p.wd.length||p.wd.includes(i))&&(!p.months.length||p.months.includes(fromISO(d).getMonth()))) || o[i]!=null){ const m=rMin(it,i,viewWs,id); if(!m) return; T[q].plan+=m; if(isW) T[q].work+=m; if(d<todayISO()) T[q].done+=m; part(q,id,it,m,d<todayISO(),isW?'work':'routine'); } }); });
   return T;
 }
 /* Plan my week: what each Life Pillar adds up to this week; tap a pillar to add its tasks to the week */
@@ -2420,6 +2439,12 @@ function weekPickHTML(q, wk){
     }
     return `<button type="button" class="wp-area" data-wpfold="${esc(key)}" aria-expanded="${open}">${A?A.icon+' '+esc(A.name):'No area yet'} <span class="eyebrow">${L.length}${picked?' · '+picked+' in':''}</span><span class="fold-chev">▾</span></button>`+inner; }).join('');
 }
+function qpPartsHTML(t){
+  const L=Object.values(t.parts).filter(p=>p.min>0).sort((a,b)=>b.min-a.min||a.name.localeCompare(b.name));
+  if(!L.length) return '<div class="qpp-empty">Nothing in this pillar yet this week.</div>';
+  const lbl={work:'work',routine:'routine',event:'event',task:'task'};
+  return `<div class="qpp-list">${L.map(p=>`<div class="qpp-row"><span class="qpp-name">${esc(p.name)}<small>${lbl[p.tag]}${p.n>1?' · '+p.n+(p.tag==='work'||p.tag==='routine'?' days':' times'):''}${p.done&&p.done<p.min?' · '+h1(p.done)+' h done':p.done?' · done':''}</small></span><span class="qpp-h">${h1(p.min)} h</span></div>`).join('')}</div>`;
+}
 function renderPlanCard(){
   const el=document.getElementById('cv-plan-card'); if(!el) return;
   const T=quarterTotals(), past=viewWe()<todayISO(), canAdd=!past;
@@ -2429,12 +2454,12 @@ function renderPlanCard(){
     <div class="qp-rows">${QUARTERS.map(q=>{ const t=T[q.k], open=canAdd && wpOpenQ===q.k;
       return `<div class="qp-item ${open?'open':''}" style="--qc:${q.c}">
         <button type="button" class="qp-row qp-tap" ${canAdd?`data-wpq="${q.k}" aria-expanded="${open}"`:''}>
-          <span class="qp-name"><span class="qp-icon">${q.icon}</span><span><b>${q.name}</b><small>${t.work?`incl. ${h1(t.work)} h work`:q.tip}</small></span></span>
+          <span class="qp-name"><span class="qp-icon">${q.icon}</span><span><b>${q.name}</b><small>${q.tip}</small></span></span>
           <span class="qp-bar" title="${h1(t.done)} h done · ${h1(t.plan)} h this week"><span class="qp-plan" style="width:${(t.plan/max*100).toFixed(1)}%"></span><span class="qp-done" style="width:${(t.done/max*100).toFixed(1)}%"></span></span>
-          <span class="qp-num">${h1(t.plan)}<small> h</small></span>
+          <span class="qp-num" tabindex="0">${h1(t.plan)}<small> h</small><span class="qp-pop" role="tooltip"><span class="qpp-head">What makes up ${h1(t.plan)} h of ${q.name}</span>${qpPartsHTML(t)}</span></span>
           ${canAdd?`<span class="qp-add">${open?'Close':'+ Add tasks'}</span>`:'<span></span>'}
         </button>
-        ${open?`<div class="wp-list">${weekPickHTML(q.k, viewWs)}</div>`:''}
+        ${open?`<details class="qp-what"><summary>What makes up these ${h1(t.plan)} h</summary>${qpPartsHTML(t)}</details><div class="wp-list">${weekPickHTML(q.k, viewWs)}</div>`:''}
       </div>`; }).join('')}</div>`;
 }
 document.addEventListener('click',e=>{
