@@ -839,6 +839,10 @@
   @media (hover:hover) and (pointer:fine){ .qp-what { display:none; } }
   @media (max-width:900px){ .qp-pop { display:none !important; } .qp-num { border-bottom:none; cursor:inherit; } .qp-what { margin:6px 0 0; display:block; } }
 </style>
+<style>
+  .past-year .pc-toggle { margin:0; }
+  .py-h { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faded); margin:14px 0 6px; }
+</style>
 <div class="app wide">
   <div class="header">
     <div class="brand-block">
@@ -942,16 +946,17 @@
     <div class="metrics" id="year-metrics"></div>
 
     <div class="card">
-      <div class="card-h">What the year builds</div>
-      <div class="muted" style="margin:2px 0 14px;">Hours per year toward each Area, across all pillars.</div>
+      <div class="card-h">What the year builds <span class="eyebrow yr-now"></span></div>
+      <div class="muted" style="margin:2px 0 14px;">Hours so far this year toward each Area, across all pillars.</div>
       <div id="year-areas"></div>
     </div>
 
     <div class="card">
-      <div class="card-h">Where the year goes</div>
-      <div class="muted" style="margin:2px 0 14px;">Committed hours per year by Life Pillar: routines, repeating tasks, events and dated items, out of your waking time.</div>
+      <div class="card-h">Where the year goes <span class="eyebrow yr-now"></span></div>
+      <div class="muted" style="margin:2px 0 14px;">Hours so far this year by Life Pillar: routines, repeating tasks, events and dated items.</div>
       <div id="year-bars"></div>
     </div>
+    <div id="year-past"></div>
 
     <div class="card">
       <div class="card-h">Settings</div>
@@ -1024,6 +1029,7 @@
       <div style="margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;"><button class="btn btn-sm" data-suggest>✨ Suggest areas for my tasks</button><button class="link-btn" data-aedit>Edit areas</button></div>
     </div>
     <div class="card" id="p-chart"></div>
+    <div id="p-past"></div>
     <div class="card" id="p-convert" hidden></div>
     <div id="p-list"></div>
     <div class="card" hidden>
@@ -1377,10 +1383,11 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
 /* ---------- year ---------- */
 const STARTER={"aerorate-yard":{"name":"Aerorate Yard","cat":"Yard","type":"Recurring","freq":"Annual","min":180,"days":"March","date":null,"big":true,"lastDone":null,"due":"2027-03-01"},"amanda-recommendation":{"name":"Amanda Recommendation","cat":"Service","type":"One-Time","freq":"Ad Hoc","min":30,"days":"","date":"2026-10-07","big":true,"lastDone":null},"birdwatching":{"name":"Birdwatching","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"brush-teeth-well-water-pick":{"name":"Brush Teeth Well / Water Pick","cat":"Personal","type":"Recurring","freq":"Daily","min":5,"days":"","date":null,"big":true,"lastDone":null},"budget":{"name":"Budget","cat":"Finance","type":"Recurring","freq":"Monthly","min":30,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-05"},"build-garage":{"name":"Build Garage","cat":"Yard","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"chicago-bears-01-03":{"name":"Chicago Bears 01/03","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2027-01-03","big":false,"lastDone":null},"chicago-bears-01-10-or-01-27":{"name":"Chicago Bears 01/10 or 01/27","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2027-01-10","big":false,"lastDone":null},"chicago-bears-10-11":{"name":"Chicago Bears 10/11","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-10-11","big":false,"lastDone":null},"chicago-bears-10-18":{"name":"Chicago Bears 10/18","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-10-18","big":false,"lastDone":null},"chicago-bears-10-22":{"name":"Chicago Bears 10/22","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-10-22","big":false,"lastDone":null},"chicago-bears-11-02":{"name":"Chicago Bears 11/02","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-11-02","big":false,"lastDone":null},"chicago-bears-11-08":{"name":"Chicago Bears 11/08","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-11-08","big":false,"lastDone":null},"chicago-bears-11-22":{"name":"Chicago Bears 11/22","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-11-22","big":false,"lastDone":null},"chicago-bears-11-26":{"name":"Chicago Bears 11/26","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-11-26","big":false,"lastDone":null},"chicago-bears-12-06":{"name":"Chicago Bears 12/06","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-12-06","big":false,"lastDone":null},"chicago-bears-12-13":{"name":"Chicago Bears 12/13","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-12-13","big":false,"lastDone":null},"chicago-bears-12-19":{"name":"Chicago Bears 12/19","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-12-19","big":false,"lastDone":null},"chicago-bears-12-25":{"name":"Chicago Bears 12/25","cat":"Fun","type":"One-Time","freq":"Once","min":210,"days":"","date":"2026-12-25","big":false,"lastDone":null},"clean-bathroom-tub-toilet-and-sink":{"name":"Clean Bathroom Tub, Toilet and Sink","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":15,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-05"},"clean-bbq-grill":{"name":"Clean BBQ Grill","cat":"Yard","type":"Recurring","freq":"Annual","min":60,"days":"June","date":null,"big":true,"lastDone":null,"due":"2027-06-01"},"clean-bug-shed":{"name":"Clean Bug Shed","cat":"Yard","type":"Recurring","freq":"Annual","min":360,"days":"Summer","date":null,"big":true,"lastDone":null,"due":"2027-06-01"},"clean-car":{"name":"Clean Car","cat":"Yard","type":"Recurring","freq":"Quarterly","min":30,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-05"},"clean-couch":{"name":"Clean Couch","cat":"Home","type":"Recurring","freq":"Quarterly","min":20,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-13"},"clean-dining-room-drapes":{"name":"Clean Dining Room Drapes","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":30,"days":"","date":null,"big":true,"lastDone":null},"clean-kitchen-cabinet-doors-and-walls":{"name":"Clean Kitchen Cabinet Doors and Walls","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":10,"days":"","date":null,"big":false,"lastDone":null,"due":"2026-10-07"},"clean-kitchen-countertops-and-stovetop":{"name":"Clean Kitchen Countertops and Stovetop","cat":"Home","type":"Recurring","freq":"Weekly","min":5,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-05"},"clean-kitchen-floor":{"name":"Clean Kitchen Floor","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":20,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-09"},"clean-lightbulb":{"name":"Clean Lightbulb","cat":"Home","type":"Recurring","freq":"Semi-Annual","min":10,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-05"},"clean-litterbox":{"name":"Clean Litterbox","cat":"Home","type":"Recurring","freq":"Daily","min":5,"days":"","date":null,"big":false,"lastDone":null},"clean-oven":{"name":"Clean Oven","cat":"Home","type":"Recurring","freq":"Annual","min":30,"days":"","date":null,"big":false,"lastDone":null,"due":"2026-10-05"},"clean-pitch-off-car":{"name":"Clean Pitch Off Car","cat":"Yard","type":"Recurring","freq":"Quarterly","min":240,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-21"},"clean-rat-shed":{"name":"Clean Rat Shed","cat":"Yard","type":"Recurring","freq":"Annual","min":120,"days":"Summer","date":null,"big":true,"lastDone":null,"due":"2027-06-08"},"clean-refridgerator":{"name":"Clean Refridgerator","cat":"Home","type":"Recurring","freq":"Quarterly","min":90,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-29"},"clean-roof-and-gutters":{"name":"Clean Roof and Gutters","cat":"Home","type":"Recurring","freq":"Quarterly","min":120,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-11-07"},"clean-up-and-store-bicycle":{"name":"Clean Up and Store Bicycle","cat":"Yard","type":"One-Time","freq":"Annual","min":30,"days":"September","date":null,"big":false,"lastDone":null,"due":"2027-09-01"},"clean-up-art-room":{"name":"Clean Up Art Room","cat":"Home","type":"Recurring","freq":"Quarterly","min":30,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-11-15"},"clean-up-guest-room":{"name":"Clean Up Guest Room","cat":"Home","type":"Recurring","freq":"Quarterly","min":15,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-11-23"},"clean-up-pinecones":{"name":"Clean Up Pinecones","cat":"Yard","type":"Recurring","freq":"Monthly","min":30,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-11"},"clean-up-prune-mess":{"name":"Clean Up Prune Mess","cat":"Home","type":"Recurring","freq":"Annual","min":30,"days":"September","date":null,"big":false,"lastDone":null,"due":"2027-09-08"},"clean-up-storage":{"name":"Clean Up Storage","cat":"Home","type":"Recurring","freq":"Annual","min":60,"days":"","date":null,"big":false,"lastDone":null,"due":"2026-12-04"},"clean-up-touch-up-paint-in-house":{"name":"Clean Up/Touch Up Paint in House","cat":"Home","type":"Recurring","freq":"Annual","min":60,"days":"","date":null,"big":true,"lastDone":null,"due":"2027-02-03"},"clean-windows":{"name":"Clean Windows","cat":"Home","type":"Recurring","freq":"Semi-Annual","min":240,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-12-04"},"coffee-with-thad":{"name":"Coffee with Thad","cat":"Fun","type":"Recurring","freq":"Monthly","min":90,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-17"},"cook-through-scoffier-book":{"name":"Cook through Scoffier Book","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"cut-and-dye-hair":{"name":"Cut and Dye Hair","cat":"Personal","type":"Recurring","freq":"Ad Hoc","min":15,"days":"","date":null,"big":true,"lastDone":null},"date":{"name":"Date","cat":"Personal","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"dehydrate-apples":{"name":"Dehydrate Apples","cat":"Fun","type":"One-Time","freq":"Annual","min":null,"days":"","date":null,"big":false,"lastDone":null,"due":"2027-04-05"},"draw":{"name":"Draw","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"drive-explore":{"name":"Drive/Explore","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"dust-house":{"name":"Dust House","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":15,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-12"},"exercise-create-routine":{"name":"Exercise - Create Routine","cat":"Health","type":"Recurring","freq":"Monthly","min":60,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-23"},"exercise":{"name":"Exercise","cat":"Health","type":"Recurring","freq":"Daily","min":30,"days":"Mon, Tues, Thurs, Frid","date":null,"big":true,"lastDone":null},"fall-clean-up-of-shrubs":{"name":"Fall Clean Up of Shrubs","cat":"Yard","type":"Recurring","freq":"Annual","min":240,"days":"October","date":null,"big":true,"lastDone":null,"due":"2026-10-05"},"fertilize-grass":{"name":"Fertilize Grass","cat":"Yard","type":"Recurring","freq":"Quarterly","min":30,"days":"May, July, September, Nov","date":null,"big":true,"lastDone":null,"due":"2026-11-01"},"fix-hole-in-dining-room-wall":{"name":"Fix Hole in Dining Room Wall","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":240,"days":"","date":null,"big":true,"lastDone":null},"fix-leaking-fridge":{"name":"Fix Leaking Fridge","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"fix-neck-issues":{"name":"Fix Neck Issues","cat":"Personal","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"fix-side-porch":{"name":"Fix Side Porch","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"fix-up-and-put-up-handrail":{"name":"Fix Up and Put Up Handrail","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":360,"days":"","date":null,"big":true,"lastDone":null},"fix-up-bike":{"name":"Fix Up Bike","cat":"Yard","type":"Recurring","freq":"Annual","min":null,"days":"Spring","date":null,"big":true,"lastDone":null,"due":"2027-03-01"},"fix-up-guest-bedroom-ceiling":{"name":"Fix Up Guest Bedroom Ceiling","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"fruitloop":{"name":"Fruitloop","cat":"Fun","type":"One-Time","freq":"Annual","min":600,"days":"","date":"2026-10-11","big":true,"lastDone":null},"get-better-job":{"name":"Get Better Job","cat":"Finance","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"get-wolf-house-sign-made-and-put-up":{"name":"Get Wolf House Sign Made and Put Up","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"grocery-shop":{"name":"Grocery Shop","cat":"Personal","type":"Recurring","freq":"Weekly","min":60,"days":"","date":null,"big":false,"lastDone":null,"due":"2026-10-06"},"hang-with-family":{"name":"Hang with Family","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"hang-with-friend":{"name":"Hang with Friend","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"horseback-riding":{"name":"Horseback Riding","cat":"Fun","type":"One-Time","freq":"Once","min":360,"days":"","date":"2026-10-18","big":true,"lastDone":null},"improve-wardrobe":{"name":"Improve Wardrobe","cat":"Personal","type":"Recurring","freq":"Quarterly","min":null,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-12-01"},"iron-rod-fencing":{"name":"Iron Rod Fencing","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"jessica-fence":{"name":"Jessica Fence","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"kill-beetles":{"name":"Kill Beetles","cat":"Yard","type":"Recurring","freq":"Annual","min":15,"days":"October","date":null,"big":true,"lastDone":null,"due":"2026-10-12"},"laundry":{"name":"Laundry","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":10,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-19"},"learn-spanish-fall-in-love-with-the-culture-which-one":{"name":"Learn Spanish - Fall in Love with the Culture (which one??)","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"make-soup-10-15":{"name":"Make Soup 10/15","cat":"Fun","type":"One-Time","freq":"Once","min":120,"days":"","date":"2026-10-15","big":true,"lastDone":null},"meet-new-people":{"name":"Meet New People","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"mom-s-journal-and-book":{"name":"Mom's Journal and Book","cat":"Personal","type":"Recurring","freq":"Daily","min":null,"days":"October","date":null,"big":true,"lastDone":null},"motorcycle-ride":{"name":"Motorcycle Ride","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"mow-trim-blow-yard":{"name":"Mow/Trim/Blow Yard","cat":"Yard","type":"Recurring","freq":"Weekly","min":60,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-08"},"new-shelves-in-pantry":{"name":"New Shelves in Pantry","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"paint-bedroom":{"name":"Paint Bedroom","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":660,"days":"","date":null,"big":true,"lastDone":null},"paint-pantry":{"name":"Paint Pantry","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":360,"days":"","date":null,"big":true,"lastDone":null},"paint":{"name":"Paint","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"pancake-feed":{"name":"Pancake Feed","cat":"Fun","type":"One-Time","freq":"Once","min":60,"days":"","date":null,"big":true,"lastDone":null},"play-music":{"name":"Play Music","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"play-piano":{"name":"Play Piano","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"power-wash-sidewalks":{"name":"Power Wash Sidewalks","cat":"Home","type":"Recurring","freq":"Annual","min":180,"days":"Spring","date":null,"big":true,"lastDone":null,"due":"2027-03-08"},"put-up-dining-room-and-living-room-beams":{"name":"Put Up Dining Room and Living Room Beams","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"put-up-wain-s-coating-in-dining-room":{"name":"Put Up Wain's Coating in Dining Room","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"re-oreganize-pantry":{"name":"Re-Oreganize Pantry","cat":"Home","type":"Recurring","freq":"Annual","min":90,"days":"","date":null,"big":false,"lastDone":null,"due":"2027-06-05"},"re-organize-closet":{"name":"Re-organize Closet","cat":"Home","type":"Recurring","freq":"Semi-Annual","min":30,"days":"","date":null,"big":true,"lastDone":null,"due":"2027-02-03"},"re-stain-guest-room-cabinets":{"name":"Re-Stain Guest Room Cabinets","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":240,"days":"","date":null,"big":true,"lastDone":null},"read-books":{"name":"Read Books","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":false,"lastDone":null},"read-city-charter":{"name":"Read City Charter","cat":"Personal","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"redo-stairs":{"name":"Redo Stairs","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"replace-art-studio-curtains":{"name":"Replace Art Studio Curtains","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":30,"days":"","date":null,"big":true,"lastDone":null},"replace-bedroom-flooring":{"name":"Replace Bedroom Flooring","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"replace-bulbs":{"name":"Replace Bulbs","cat":"Home","type":"Recurring","freq":"Ad Hoc","min":5,"days":"","date":null,"big":true,"lastDone":null},"replace-dining-room-door-curtain":{"name":"Replace Dining Room Door Curtain","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":20,"days":"","date":null,"big":true,"lastDone":null},"replace-guest-bedroom-light":{"name":"Replace Guest Bedroom Light","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"replace-kitchen-flooring":{"name":"Replace Kitchen Flooring","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"replace-light-switch-plates":{"name":"Replace Light Switch Plates","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":240,"days":"","date":null,"big":true,"lastDone":null},"replace-living-room-and-dining-room-flooring":{"name":"Replace Living Room and Dining Room Flooring","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"replace-living-room-door-curtain":{"name":"Replace Living Room Door Curtain","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":20,"days":"","date":null,"big":true,"lastDone":null},"replace-living-room-door-window-with-glass":{"name":"Replace Living Room Door Window with Glass","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"replace-smoke-alarms":{"name":"Replace Smoke Alarms","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":60,"days":"","date":null,"big":true,"lastDone":null},"research-learn-about-ward-3-possibly-contact-reps":{"name":"Research/Learn about Ward 3 (possibly contact reps)","cat":"Personal","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"seal-holes-in-hallway":{"name":"Seal Holes in Hallway","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"set-up-lamp-posts-and-get-electrical-wired-in":{"name":"Set Up Lamp Posts and Get Electrical Wired In","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"set-up-pet-care-business":{"name":"Set Up Pet Care Business","cat":"Finance","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"shower":{"name":"Shower","cat":"Personal","type":"Recurring","freq":"Ad Hoc","min":15,"days":"","date":null,"big":true,"lastDone":null},"snuggle-with-bunter":{"name":"Snuggle with Bunter","cat":"Fun","type":"Recurring","freq":"Daily","min":null,"days":"","date":null,"big":true,"lastDone":null},"strip-and-stain-all-downstair-doors-and-door-frames":{"name":"Strip and Stain all Downstair Doors and Door Frames","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"October","date":null,"big":true,"lastDone":null},"strip-and-stain-hallway-and-upstairs-doors-and-door-frames":{"name":"Strip and Stain Hallway and Upstairs Doors and Door Frames","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"October","date":null,"big":true,"lastDone":null},"study-foot-care":{"name":"Study Foot Care","cat":"Health","type":"One-Time","freq":"Ad Hoc","min":30,"days":"","date":null,"big":true,"lastDone":null},"study-how-to-turn-this-house-into-a-top-of-the-market-vacati":{"name":"Study How to Turn This House into a Top of the Market Vacation Rental","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"study-investments":{"name":"Study Investments","cat":"Finance","type":"Recurring","freq":"Quarterly","min":60,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-12-10"},"study-real-estate-investments-the-house-across-the-street":{"name":"Study Real Estate Investments (the house across the street)","cat":"Finance","type":"Recurring","freq":"Quarterly","min":null,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-12-18"},"sweep-house":{"name":"Sweep House","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":15,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-19"},"swimming":{"name":"Swimming","cat":"Fun","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"take-things-to-thrift":{"name":"Take Things to Thrift","cat":"Home","type":"Recurring","freq":"Quarterly","min":45,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-12-26"},"trim-bushes":{"name":"Trim Bushes","cat":"Yard","type":"Recurring","freq":"Annual","min":60,"days":"","date":null,"big":true,"lastDone":null,"due":"2027-08-05"},"trim-hedge":{"name":"Trim Hedge","cat":"Yard","type":"Recurring","freq":"Semi-Annual","min":180,"days":"June, September","date":null,"big":true,"lastDone":null,"due":"2027-06-01"},"vacuum":{"name":"Vacuum","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":15,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-14"},"valentine-fence":{"name":"Valentine Fence","cat":"Home","type":"One-Time","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"volunteer-at-shelter":{"name":"Volunteer at Shelter","cat":"Service","type":"Recurring","freq":"Ad Hoc","min":null,"days":"","date":null,"big":true,"lastDone":null},"wash-sheets":{"name":"Wash Sheets","cat":"Home","type":"Recurring","freq":"Monthly","min":15,"days":"","date":null,"big":true,"lastDone":null,"due":"2026-10-29"},"water-grass":{"name":"Water Grass","cat":"Yard","type":"Recurring","freq":"Weekly","min":null,"days":"Dependent on Weather","date":null,"big":true,"lastDone":null,"due":"2026-10-10"},"wipe-away-cobwebs-in-house":{"name":"Wipe Away Cobwebs in House","cat":"Home","type":"Recurring","freq":"Every 2 Weeks","min":5,"days":"","date":null,"big":false,"lastDone":null,"due":"2026-10-16"},"work":{"name":"Work","cat":"Work","type":"Recurring","freq":"Daily","min":480,"days":"Mon, Tues, Wed, Thur, Fri","date":null,"big":true,"lastDone":null}};
 const DAYS_IN_YEAR=365;
-function yearHoursFor(it, year){
-  const k=kind(it), y0=year+'-01-01', y1=(year+1)+'-01-01';
+function yearHoursFor(it, year, upTo){
+  const k=kind(it), y0=year+'-01-01', yEnd=(year+1)+'-01-01', y1=(upTo && upTo<yEnd) ? (upTo>y0?upTo:y0) : yEnd;
+  const frac=(fromISO(y1)-fromISO(y0))/(fromISO(yEnd)-fromISO(y0));
   if(k==='routine' ? !rHasMin(it) : !it.min) return 0;
-  if(k==='event') return eventDates(it,y0,(year)+'-12-31').length*it.min/60;
+  if(k==='event') return y1<=y0 ? 0 : eventDates(it,y0,addDays(y1,-1)).length*it.min/60;
   if(k==='dated') return (it.date>=y0 && it.date<y1) ? it.min/60 : 0;
   if(k==='routine'){
     if(it.paused) return 0;
@@ -1395,7 +1402,7 @@ function yearHoursFor(it, year){
     if(it.type==='One-Time') return (it.archived||!it.due||it.due<y0||it.due>=y1)?0:it.min/60;
     const p=parseDays(it.days);
     const PER_YEAR={'Weekly':52,'Every 2 Weeks':26,'Monthly':12,'Quarterly':4,'Semi-Annual':2,'Annual':1};
-    if(!p.months.length) return (PER_YEAR[it.freq]||0)*it.min/60;
+    if(!p.months.length) return (PER_YEAR[it.freq]||0)*it.min/60*frac;
     let d = nextDue(it, addDays(y0,-400));
     while(d<y0) d=nextDue(it,d);
     let n=0;
@@ -1404,30 +1411,58 @@ function yearHoursFor(it, year){
   }
   return 0;
 }
+/* the current year counts from Jan 1 through today; past years are kept as a saved snapshot */
+const soFar=()=>addDays(todayISO(),1);
+let yearsDoc=null, yearsLoaded=false;
+function yearTotals(year, upTo){
+  const P={}, A={}; let noArea=0, total=0; QUARTERS.forEach(q=>P[q.k]=0);
+  for(const it of Object.values(items)){ const h=yearHoursFor(it,year,upTo); if(!h) continue; total+=h;
+    const q=qOf(it); if(q) P[q]=(P[q]||0)+h; const a=aOf(it); if(a) A[a]=(A[a]||0)+h; else if(it.cat!=='Work') noArea+=h; }
+  return {pillars:P, areas:A, noArea, total};
+}
+function saveYearSnapshots(){
+  if(!db || !yearsLoaded || !loaded || !Object.keys(items).length) return;
+  const cur=new Date().getFullYear(), doc={...(yearsDoc||{})}; let changed=false;
+  for(let y=2026; y<cur; y++){ if(!doc['y'+y]){ doc['y'+y]={...yearTotals(y), saved:todayISO()}; changed=true; } }
+  if(changed){ yearsDoc=doc; write('settings/years',()=>db.doc('settings/years').set(doc)); render(); }
+}
+const pastOpen=k=>{ try{ return localStorage.getItem('the-hours:past-'+k)==='1'; }catch(e){ return false; } };
+function pastYearsHTML(where){
+  const cur=new Date().getFullYear(), ys=Object.keys(yearsDoc||{}).map(k=>+k.slice(1)).filter(y=>y<cur).sort((a,b)=>b-a);
+  return ys.map(y=>{ const d=yearsDoc['y'+y], key=where+y, open=pastOpen(key);
+    const pr=[...QUARTERS].map(q=>({name:q.icon+' '+q.name,h:d.pillars[q.k]||0,color:q.c})).sort((a,b)=>b.h-a.h);
+    const ar=areaList().map(a=>({name:a.icon+' '+a.name,h:(d.areas||{})[a.k]||0})).filter(r=>r.h>0).sort((a,b)=>b.h-a.h);
+    if(d.noArea) ar.push({name:'No area yet',h:d.noArea});
+    const bars=(L,col)=>{ const mx=Math.max(1,...L.map(r=>r.h)); return L.map(r=>`<div class="bar-line"><div class="bl-name">${esc(r.name)}</div><div class="bl-track"><div class="bl-fill" style="width:${r.h/mx*100}%;background:${r.color||col}"></div></div><div class="bl-val">${Math.round(r.h).toLocaleString()} h${d.total?' · '+Math.round(r.h/d.total*100)+'%':''}</div></div>`).join(''); };
+    return `<div class="card past-year"><button type="button" class="pc-toggle" data-pastyear="${key}" aria-expanded="${open}"><span class="card-h">${y} <span class="eyebrow">${Math.round(d.total).toLocaleString()} h · the whole year</span></span><span class="fold-chev">▾</span></button>
+      ${open?`<div class="muted" style="margin:6px 0 12px;">Saved at the end of ${y}, so it stays the same when you change tasks.</div><div class="py-h">By Life Pillar</div>${bars(pr)}<div class="py-h">By Area</div>${bars(ar,'var(--accent)')}`:''}</div>`; }).join('');
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-pastyear]'); if(!b) return; const k=b.dataset.pastyear; try{ localStorage.setItem('the-hours:past-'+k, pastOpen(k)?'0':'1'); }catch(x){} render(); });
 function renderYear(){
   const year=new Date().getFullYear();
   const dayH=Number(settings.dayHours)||16, avail=dayH*DAYS_IN_YEAR;
-  const by={}; let total=0, none=0;
+  const by={}; let total=0, none=0, sfTot=0; const sf={}, sfNone={v:0};
   for(const it of Object.values(items)){
     const h=yearHoursFor(it,year); if(!h) continue;
     total+=h; const p=qOf(it);
     if(p) by[p]=(by[p]||0)+h; else none+=h;
+    const h2=yearHoursFor(it,year,soFar()); sfTot+=h2; if(p) sf[p]=(sf[p]||0)+h2; else sfNone.v+=h2;
   }
   const disc=avail-total, pct=avail?total/avail:0;
   document.getElementById('year-metrics').innerHTML=`
     <div class="metric"><div class="metric-label">Waking hours / year</div><div class="metric-value">${Math.round(avail).toLocaleString()}</div><div class="metric-sub">${dayH} hrs × 365 days</div></div>
     <div class="metric"><div class="metric-label">Committed</div><div class="metric-value">${Math.round(total).toLocaleString()}<span class="unit">hrs</span></div><div class="metric-sub">${(pct*100).toFixed(0)}% of waking time</div></div>
     <div class="metric ${disc<0?'over':'good'}"><div class="metric-label">Discretionary</div><div class="metric-value">${Math.round(disc).toLocaleString()}<span class="unit">hrs</span></div><div class="metric-sub">${((1-pct)*100).toFixed(0)}% open</div></div>`;
-  const rows=QUARTERS.map(q=>({name:q.icon+' '+q.name,h:by[q.k]||0,color:q.c}));
-  if(none) rows.push({name:'Work',h:none,color:'var(--c-Work)'});
+  const rows=QUARTERS.map(q=>({name:q.icon+' '+q.name,h:sf[q.k]||0,color:q.c}));
+  if(sfNone.v) rows.push({name:'Work',h:sfNone.v,color:'var(--c-Work)'});
   rows.sort((a,b)=>(b.h-a.h)||a.name.localeCompare(b.name));
   const max=Math.max(1,...rows.map(r=>r.h));
   document.getElementById('year-bars').innerHTML = !loaded ? '<div class="empty">Loading…</div>' :
     rows.length ? rows.map(r=>`<div class="bar-line"><div class="bl-name">${esc(r.name)}</div>
       <div class="bl-track"><div class="bl-fill" style="width:${r.h/max*100}%;background:${r.color}"></div></div>
-      <div class="bl-val">${Math.round(r.h).toLocaleString()} h · ${(r.h/avail*100).toFixed(1)}%</div></div>`).join('')
+      <div class="bl-val">${Math.round(r.h).toLocaleString()} h${sfTot?' · '+Math.round(r.h/sfTot*100)+'%':''}</div></div>`).join('')
     : '<div class="empty">Add tasks to see your year.</div>';
-  { const ah={}; let noA=0; for(const it of Object.values(items)){ const h=yearHoursFor(it,year); if(!h) continue; const a=aOf(it); if(a) ah[a]=(ah[a]||0)+h; else if(it.cat!=='Work') noA+=h; }
+  { const ah={}; let noA=0; for(const it of Object.values(items)){ const h=yearHoursFor(it,year,soFar()); if(!h) continue; const a=aOf(it); if(a) ah[a]=(ah[a]||0)+h; else if(it.cat!=='Work') noA+=h; }
     const ar=areaList().map(a=>({name:a.icon+' '+a.name,h:ah[a.k]||0})); ar.sort((x,y)=>(y.h-x.h)||x.name.localeCompare(y.name));
     if(noA) ar.push({name:'No area yet',h:noA,none:true});
     const amax=Math.max(1,...ar.map(r=>r.h));
@@ -1436,6 +1471,8 @@ function renderYear(){
       <div class="bl-val">${Math.round(r.h).toLocaleString()} h</div></div>`).join(''); }
   const fill=(id,v)=>{ const el=document.getElementById(id); if(el && document.activeElement!==el) el.value=v; };
   fill('s-week',settings.hours); fill('s-day',dayH); fill('s-wake',settings.wakeTime||'05:30');
+  document.querySelectorAll('.yr-now').forEach(e=>e.textContent=year+' so far');
+  const yp=document.getElementById('year-past'); if(yp) yp.innerHTML=pastYearsHTML('y');
   renderYearProgress(); renderQuoteList();
 }
 function renderYearProgress(){
@@ -2707,8 +2744,9 @@ let pcOpen=(()=>{ try{ const v=localStorage.getItem('the-hours:oldgoals-open'); 
 function renderPillars(){
   const year=new Date().getFullYear(), live=Object.entries(items).filter(([id,it])=>!it.archived);
   const yh={}, cnt={}; QUARTERS.forEach(q=>{ yh[q.k]=0; cnt[q.k]=[]; });
-  Object.values(items).forEach(it=>{ const p=qOf(it); if(p) yh[p]+=yearHoursFor(it,year); });
+  Object.values(items).forEach(it=>{ const p=qOf(it); if(p) yh[p]+=yearHoursFor(it,year,soFar()); });
   live.forEach(([id,it])=>{ const p=qOf(it); if(p) cnt[p].push([id,it]); });
+  { const pp=document.getElementById('p-past'); if(pp) pp.innerHTML=pastYearsHTML('p'); }
   // old goals: point each one at a pillar so its tasks (and their 2026 hours) count there
   const gl=goalList(), gm=qGoalMap();
   const conv=document.getElementById('p-convert');
@@ -2720,10 +2758,10 @@ function renderPillars(){
     if(!open){ conv.innerHTML=head; }
     else {
     conv.innerHTML=head+`
-      <div class="muted" style="margin:2px 0 10px;">Pick the pillar each old goal belongs to, and the area if it has one. Its tasks, and the hours they’ve logged in ${year}, then count toward that pillar. A task you’ve set a pillar on yourself keeps its own.</div>
-      ${gl.map(([gid,g])=>{ const n=Object.values(items).filter(it=>it.goal===gid).length, h=Object.values(items).filter(it=>it.goal===gid).reduce((s,it)=>s+yearHoursFor(it,year),0);
+      <div class="muted" style="margin:2px 0 10px;">Pick the pillar each old goal belongs to, and the area if it has one. Its tasks, and the hours they logged in 2026, then count toward that pillar. A task you’ve set a pillar on yourself keeps its own.</div>
+      ${gl.map(([gid,g])=>{ const n=Object.values(items).filter(it=>it.goal===gid).length, h=Object.values(items).filter(it=>it.goal===gid).reduce((s,it)=>s+yearHoursFor(it,2026),0);
         const ga=(qSettings.goalAreaMap||{})[gid]||'';
-        return `<div class="pc-row"><div class="pc-name">${esc(g.name)}<small>${n} task${n===1?'':'s'} · ${Math.round(h).toLocaleString()} h in ${year}</small>
+        return `<div class="pc-row"><div class="pc-name">${esc(g.name)}<small>${n} task${n===1?'':'s'} · ${Math.round(h).toLocaleString()} h in 2026</small>
             <select class="r-pillar pc-area" data-garea="${esc(gid)}" aria-label="Area for ${esc(g.name)}"><option value="">Area: none</option>${areaList().map(a=>`<option value="${esc(a.k)}" ${a.k===ga?'selected':''}>Area: ${a.icon} ${esc(a.name)}</option>`).join('')}</select></div>
           <div class="q-chips">${QUARTERS.map(q=>`<button type="button" class="q-chip ${gm[gid]===q.k?'on':''}" data-gmap="${esc(gid)}" data-p="${q.k}" style="--qc:${q.c}">${q.icon} ${q.name}</button>`).join('')}</div></div>`; }).join('')}`;
     }
@@ -2731,8 +2769,8 @@ function renderPillars(){
   // the chart: hours this year in each pillar
   { const tot=QUARTERS.reduce((s,q)=>s+yh[q.k],0), max=Math.max(1,...QUARTERS.map(q=>yh[q.k]));
     const rows=[...QUARTERS].sort((a,b)=>yh[b.k]-yh[a.k]);
-    document.getElementById('p-chart').innerHTML=`<div class="card-h">Hours by pillar <span class="eyebrow">${year}</span></div>
-      <div class="muted" style="margin:2px 0 14px;">Time your routines, tasks, events and work take across the year, in each Life Pillar.</div>
+    document.getElementById('p-chart').innerHTML=`<div class="card-h">Hours by pillar <span class="eyebrow">${year} so far</span></div>
+      <div class="muted" style="margin:2px 0 14px;">Time your routines, tasks, events and work have taken so far this year, in each Life Pillar.</div>
       ${!loaded?'<div class="empty">Loading…</div>':rows.map(q=>`<div class="bar-line"><div class="bl-name">${q.icon} ${q.name}</div>
         <div class="bl-track"><div class="bl-fill" style="width:${yh[q.k]/max*100}%;background:${q.c}"></div></div>
         <div class="bl-val">${Math.round(yh[q.k]).toLocaleString()} h · ${tot?(yh[q.k]/tot*100).toFixed(0):0}%</div></div>`).join('')}`; }
@@ -2740,7 +2778,7 @@ function renderPillars(){
     return `<div class="card pl-card" style="--qc:${q.c}">
       <button type="button" class="pl-head" data-ptoggle="${q.k}" aria-expanded="${open}"><span class="qp-icon">${q.icon}</span>
         <span class="pl-title"><b>${q.name}</b><small>${q.tip}</small></span>
-        <span class="pl-stats"><span><b>${Math.round(yh[q.k]).toLocaleString()}</b> h in ${year}</span><span><b>${list.length}</b> task${list.length===1?'':'s'}${guessed?` · ${guessed} guessed`:''}</span></span>
+        <span class="pl-stats"><span><b>${Math.round(yh[q.k]).toLocaleString()}</b> h so far in ${year}</span><span><b>${list.length}</b> task${list.length===1?'':'s'}${guessed?` · ${guessed} guessed`:''}</span></span>
         <span class="fold-chev">▾</span></button>
       ${open&&q.k==='maintain'?plannerHTML():''}${open&&q.k!=='maintain'?`<div class="pl-tasks">${list.length?pillarByArea(list):'<div class="empty">Nothing here yet.</div>'}</div>`:''}
     </div>`; }).join('');
@@ -3318,7 +3356,7 @@ loadWeather();
 (async()=>{
   try{ db = window.claude ? await window.claude.use('db') : null; }catch(e){}
   if(!db){ loaded=true; document.getElementById('m-grid').innerHTML='<div class="empty" style="grid-column:1/-1;padding:20px;">Couldn’t open your data.</div>'; return; }
-  db.collection('items').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); items=n; loaded=true; render(); openPrefilledEvent(); },
+  db.collection('items').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); items=n; loaded=true; render(); openPrefilledEvent(); saveYearSnapshots(); },
     ()=>{ loaded=true; render(); toast('Couldn’t load tasks.'); });
   db.collection('goals').onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); goals=n; render(); });
   db.doc('settings/main').onSnapshot(s=>{ if(s.exists) settings={...DEFAULT_SETTINGS,...s.data()}; render(); });
@@ -3326,6 +3364,7 @@ loadWeather();
   db.doc('settings/quote').onSnapshot(s=>{ quoteState=s.exists?{...s.data()}:{i:-1}; advanceQuoteOnce(); renderQuote(); }, ()=>{ if(quoteState===null){ quoteState={i:-1}; advanceQuoteOnce(); } });
   db.doc('settings/quarters').onSnapshot(s=>{ if(s.exists){ const d=s.data(); qSettings={...d, allow:{...Q_DEFAULT,...(d.allow||{})}}; } render(); });
   db.doc('settings/areas').onSnapshot(s=>{ areasDoc=s.exists?s.data():null; render(); });
+  db.doc('settings/years').onSnapshot(s=>{ yearsDoc=s.exists?s.data():null; yearsLoaded=true; saveYearSnapshots(); render(); }, ()=>{});
   db.doc('settings/zones').onSnapshot(s=>{ zonesDoc=s.exists?s.data():null; if(tab==='goals') render(); });
   db.collection('plans').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); plansAll=n; render(); });
   db.collection('days').limit(1000).onSnapshot(s=>{ const n={}; s.docs.forEach(d=>n[d.id]=d.data()); daysAll=n; if(tab==='day') render(); });
